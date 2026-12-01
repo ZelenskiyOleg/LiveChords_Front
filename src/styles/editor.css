@@ -1,0 +1,873 @@
+.song-editor-page {
+  --paper: #f7f8fa;
+  --surface: #ffffff;
+  --ink: #202630;
+  --muted-ink: #657080;
+  --line: #d7dde5;
+  --sage: #315fc2;
+  --sage-light: #eaf0fc;
+  max-width: none;
+  padding: 24px 20px 56px;
+  color: var(--ink);
+  background: var(--paper);
+  color-scheme: light;
+}
+
+.editor-page-title {
+  margin-bottom: 22px;
+}
+
+.editor-page-title h1 {
+  margin-bottom: 5px;
+}
+
+.editor-metadata {
+  display: grid;
+  grid-template-columns: minmax(240px, 1.7fr) minmax(180px, 1fr) minmax(170px, .85fr);
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.editor-metadata label,
+.editor-settings label,
+.chordpro-editor-label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.editor-metadata input,
+.editor-metadata select,
+.editor-settings input,
+.editor-settings select,
+.editor-person-row input,
+.editor-person-row select,
+.editor-translation select,
+.editor-translation textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 9px 12px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+}
+
+.editor-metadata input:focus,
+.editor-metadata select:focus,
+.editor-settings input:focus,
+.editor-settings select:focus,
+.editor-person-row input:focus,
+.editor-person-row select:focus,
+.editor-translation select:focus,
+.editor-translation textarea:focus,
+.editor-lyric-input:focus,
+.chordpro-editor:focus {
+  outline: 2px solid color-mix(in srgb, var(--sage) 55%, transparent);
+  outline-offset: 1px;
+}
+
+.editor-workbench {
+  grid-template-columns: minmax(0, 2fr) minmax(310px, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.editor-workspace {
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.editor-toolbar {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  min-height: 54px;
+  margin-bottom: 18px;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+
+.editor-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.editor-outline-button,
+.editor-icon-button,
+.editor-text-button,
+.arrangement-mode {
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+
+.editor-outline-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 38px;
+  padding: 8px 13px;
+  white-space: nowrap;
+  font-size: 15px;
+}
+
+.editor-outline-button:hover:not(:disabled),
+.editor-icon-button:hover:not(:disabled),
+.editor-text-button:hover:not(:disabled) {
+  background: var(--sage-light);
+  border-color: var(--sage);
+}
+
+.editor-outline-button:disabled,
+.editor-icon-button:disabled {
+  cursor: not-allowed;
+  opacity: .42;
+}
+
+.editor-outline-button.square {
+  width: 42px;
+  padding: 8px;
+}
+
+.editor-outline-button.danger-outline {
+  color: #d84a52;
+  border-color: #d84a52;
+}
+
+.editor-outline-button.danger-outline:hover:not(:disabled) {
+  color: #fff;
+  background: #d84a52;
+}
+
+.editor-icon-button {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-color: transparent;
+}
+
+.editor-icon-button svg,
+.editor-outline-button svg,
+.editor-text-button svg {
+  flex: 0 0 auto;
+}
+
+.editor-menu-anchor {
+  position: relative;
+}
+
+.editor-popover {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 7px);
+  left: 0;
+  display: flex;
+  min-width: 190px;
+  max-height: 300px;
+  flex-direction: column;
+  gap: 3px;
+  overflow: auto;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 26px #15243b20;
+}
+
+.editor-popover button {
+  min-height: 36px;
+  padding: 7px 10px;
+  color: var(--ink);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+}
+
+.editor-popover button:hover {
+  background: var(--sage-light);
+}
+
+.editor-popover .danger-action {
+  color: #d84a52;
+}
+
+.editor-import-error {
+  margin: -4px 0 14px;
+  color: #b8323b;
+  font-size: 13px;
+}
+
+.chord-menu {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(48px, 1fr));
+  min-width: 220px;
+}
+
+.chord-menu button {
+  text-align: center;
+}
+
+.editor-mode-switch {
+  display: inline-flex;
+  margin-left: 6px;
+  padding: 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.editor-mode-switch button {
+  min-height: 38px;
+  padding: 7px 13px;
+  color: var(--muted-ink);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font-size: 15px;
+}
+
+.editor-mode-switch button.active {
+  color: var(--sage);
+  background: var(--sage-light);
+  font-weight: 600;
+}
+
+.editor-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.editor-section-card,
+.composition-track {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.editor-section-card {
+  transition: opacity .16s ease, border-color .16s ease;
+}
+
+.editor-section-card.dragging {
+  opacity: .52;
+  border-color: var(--sage);
+}
+
+.editor-section-heading {
+  display: grid;
+  grid-template-columns: 15px minmax(0, 1fr) 34px 34px;
+  align-items: center;
+  gap: 8px;
+  min-height: 84px;
+  padding: 14px 12px;
+}
+
+.section-drag-handle {
+  color: var(--muted-ink);
+  cursor: grab;
+}
+
+.section-name-input {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 2px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.section-name-input:focus {
+  outline: 1px solid var(--sage);
+  outline-offset: 2px;
+}
+
+.section-line-count {
+  grid-column: 1 / 3;
+  grid-row: 2;
+  margin-top: 10px;
+  color: var(--muted-ink);
+  font-size: 12px;
+}
+
+.section-collapse-button {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+}
+
+.section-collapse-button[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+
+.editor-section-heading > .editor-menu-anchor {
+  grid-column: 4;
+  grid-row: 1 / span 2;
+}
+
+.section-actions-menu {
+  right: 0;
+  left: auto;
+}
+
+.editor-section-content {
+  padding: 6px 24px 16px 42px;
+}
+
+.editor-lyric-row {
+  min-height: 54px;
+  padding: 3px 0 5px;
+}
+
+.editor-chord-row {
+  position: relative;
+  height: 20px;
+  overflow: visible;
+}
+
+.editor-chord-chip {
+  position: absolute;
+  top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--sage);
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.editor-chord-chip button {
+  display: inline-grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  color: var(--muted-ink);
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+}
+
+.editor-chord-chip button:hover {
+  color: #d84a52;
+  background: var(--paper);
+}
+
+.editor-lyric-input {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 0;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  font-size: 15px;
+}
+
+.editor-lyric-input:hover,
+.editor-lyric-input:focus {
+  border-bottom-color: var(--line);
+}
+
+.editor-lyric-input::placeholder,
+.chordpro-editor::placeholder,
+.editor-translation textarea::placeholder {
+  color: var(--muted-ink);
+  opacity: .75;
+}
+
+.editor-add-line,
+.editor-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 8px;
+  color: var(--muted-ink);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.editor-add-line:hover {
+  color: var(--sage);
+  background: var(--sage-light);
+}
+
+.composition-section {
+  margin-top: 20px;
+}
+
+.composition-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.composition-heading h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.arrangement-mode {
+  padding: 4px 6px;
+  color: var(--muted-ink);
+  border-color: transparent;
+  font-size: 12px;
+}
+
+.arrangement-mode.active {
+  color: var(--sage);
+}
+
+.composition-add-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.composition-track {
+  display: flex;
+  min-height: 64px;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px;
+}
+
+.composition-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 11px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font-size: 15px;
+}
+
+.composition-chip > span {
+  color: var(--muted-ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.composition-chip.selected {
+  border-color: var(--sage);
+  box-shadow: 0 0 0 1px var(--sage);
+}
+
+.composition-empty {
+  align-self: center;
+  margin: 0;
+  color: var(--muted-ink);
+  font-size: 13px;
+}
+
+.composition-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.public-representation {
+  margin-top: 18px;
+}
+
+.public-representation > p {
+  margin: 0 0 9px;
+  color: var(--muted-ink);
+  font-size: 13px;
+}
+
+.public-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+}
+
+.public-preview section {
+  min-width: 130px;
+}
+
+.public-preview h3 {
+  margin: 0 0 5px;
+  color: var(--sage);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.public-preview p {
+  margin: 3px 0;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.public-preview p span {
+  color: var(--sage);
+  font-weight: 600;
+}
+
+.editor-side-panel {
+  position: sticky;
+  top: 92px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.music-settings,
+.editor-accordion {
+  min-width: 0;
+  padding: 13px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.music-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.music-settings h2 {
+  margin: 0 0 3px;
+  font-size: 20px;
+  font-weight: 650;
+}
+
+.music-settings input,
+.music-settings select {
+  min-height: 38px;
+}
+
+.editor-accordion {
+  padding: 0;
+}
+
+.editor-accordion summary {
+  min-height: 46px;
+  padding: 13px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 500;
+  list-style-position: inside;
+}
+
+.editor-accordion-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 0 17px 17px;
+}
+
+.editor-accordion-content > small {
+  flex-basis: 100%;
+  color: var(--muted-ink);
+  font-size: 11px;
+}
+
+.editor-upload-placeholder,
+.editor-cover-preview {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  color: var(--muted-ink);
+  background: var(--paper);
+  border-radius: 7px;
+}
+
+.editor-cover-preview {
+  object-fit: cover;
+}
+
+.editor-selected-file {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--muted-ink);
+  font-size: 12px;
+}
+
+.editor-selected-file span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-people-list,
+.editor-translations-list {
+  align-items: stretch;
+  flex-direction: column;
+}
+
+.editor-person-row {
+  display: grid;
+  grid-template-columns: minmax(105px, .9fr) minmax(100px, 1fr) 34px;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+}
+
+.editor-person-row input,
+.editor-person-row select,
+.editor-translation select {
+  min-height: 38px;
+  padding: 7px 9px;
+  font-size: 12px;
+}
+
+.editor-translation {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 100%;
+}
+
+.editor-translation-heading {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.editor-translation textarea {
+  min-height: 96px;
+  resize: vertical;
+  font-size: 12px;
+}
+
+.editor-storage-note {
+  margin: 1px 3px 0;
+  color: var(--muted-ink);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.editor-hidden-input,
+.editor-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.editor-workbench .editor-hidden-input {
+  width: 1px;
+  min-height: 0;
+  height: 1px;
+  padding: 0;
+}
+
+.chordpro-editor-label {
+  margin-top: 4px;
+}
+
+.chordpro-editor {
+  min-height: 540px;
+  resize: vertical;
+  padding: 16px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  line-height: 1.8;
+  tab-size: 2;
+}
+
+@media (max-width: 980px) {
+  .editor-workbench {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, .82fr);
+    gap: 18px;
+  }
+
+  .editor-toolbar {
+    gap: 8px;
+  }
+
+  .editor-toolbar-group {
+    gap: 5px;
+  }
+}
+
+@media (max-width: 760px) {
+  .song-editor-page {
+    padding-top: 26px;
+  }
+
+  .editor-workbench {
+    grid-template-columns: 1fr;
+  }
+
+  .editor-side-panel {
+    position: static;
+  }
+
+  .editor-metadata {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .editor-title-field {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 520px) {
+  .editor-metadata {
+    grid-template-columns: 1fr;
+  }
+
+  .editor-title-field {
+    grid-column: auto;
+  }
+
+  .editor-toolbar {
+    align-items: flex-start;
+  }
+
+  .editor-toolbar-group:first-child {
+    flex-wrap: wrap;
+  }
+
+  .editor-history-controls {
+    margin-left: auto;
+  }
+
+  .editor-mode-switch {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
+  .editor-mode-switch button {
+    flex: 1;
+  }
+
+  .editor-outline-button {
+    min-height: 38px;
+    padding: 7px 9px;
+    font-size: 12px;
+  }
+
+  .editor-section-heading {
+    padding-right: 8px;
+    padding-left: 10px;
+  }
+
+  .editor-section-content {
+    padding-right: 13px;
+    padding-left: 25px;
+  }
+
+  .composition-heading {
+    align-items: flex-start;
+  }
+
+  .composition-heading h2 {
+    font-size: 17px;
+  }
+
+  .composition-actions .editor-outline-button:not(.square) {
+    flex: 1 1 auto;
+  }
+
+  .editor-person-row {
+    grid-template-columns: 1fr 1fr 30px;
+    gap: 5px;
+  }
+}
+
+ .song-editor-page .editor-page-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.song-editor-page .editor-save-button {
+  flex-shrink: 0;
+  min-width: 130px;
+  min-height: 42px;
+  color: #fff;
+  background: #315fc2;
+  border-color: #6995ff;
+  font-weight: 600;
+}
+.song-editor-page .editor-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.song-editor-page .editor-save-button:hover:not(:disabled) { background: #3c6ed7; }
+.song-editor-page .editor-save-button:focus-visible { outline: 2px solid #315fc2; outline-offset: 3px; }
+
+/* Приоритет над общими стилями прежней формы редактора. */
+.song-editor-page .editor-workspace,
+.song-editor-page .editor-side-panel {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.song-editor-page .music-settings h2 { font-size: 20px; }
+.song-editor-page .music-settings input,
+.song-editor-page .music-settings select { min-height: 38px; font-size: 15px; }
+.song-editor-page .editor-accordion-content { padding: 0 13px 13px; }
+.song-editor-page .editor-outline-button,
+.song-editor-page .composition-chip,
+.song-editor-page .editor-mode-switch { border-color: #a4afbd; }
+.song-editor-page .composition-chip.selected { box-shadow: none; }
+.song-editor-page .arrangement-mode.active { color: var(--muted-ink); }
+.song-editor-page .editor-mode-switch { background: var(--surface); }
+.song-editor-page .editor-accordion-content > small { line-height: 1.5; }
+@media (max-width: 760px) {
+  .song-editor-page { padding: 22px 16px 40px; }
+  .song-editor-page .editor-side-panel { position: static; }
+}

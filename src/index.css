@@ -1,0 +1,4 @@
+@import 'tailwindcss';
+@import './styles/design.css';
+@import './styles/home-blocks.css';
+@import './styles/editor.css';

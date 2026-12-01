@@ -1,0 +1,559 @@
+/* Блоки главной страницы в стиле ленты holychords, в визуальной системе LiveChords */
+
+/* --- Шапка-баннер --- */
+.hero-band {
+  background: radial-gradient(at 10% 100%, #e5efff 0, transparent 45%),
+    linear-gradient(120deg, #fff 0%, #f5f9ff 65%, #eaf2ff 100%);
+  border: 1px solid #dce7fb;
+  border-radius: 26px;
+  padding: 58px 40px;
+  margin-bottom: 24px;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 18px 45px #1b4b8e0a;
+}
+
+.hero-band:before {
+  content: '';
+  width: 420px;
+  height: 420px;
+  border: 1px solid #cdddff;
+  border-radius: 50%;
+  position: absolute;
+  top: -190px;
+  right: -110px;
+  opacity: 0.55;
+}
+
+.hero-band:after {
+  content: '';
+  width: 260px;
+  height: 260px;
+  border: 1px solid #d3e2ff;
+  border-radius: 50%;
+  position: absolute;
+  bottom: -150px;
+  left: -60px;
+  opacity: 0.6;
+}
+
+.hero-band > * {
+  position: relative;
+  z-index: 1;
+}
+
+.hero-band h1 {
+  letter-spacing: -2.2px;
+  color: #172946;
+  max-width: 780px;
+  margin: 0 auto 14px;
+  font-size: clamp(34px, 4.4vw, 54px);
+  font-weight: 730;
+  line-height: 1.06;
+}
+
+.hero-band h1 span {
+  color: #2865e8;
+}
+
+.hero-typed {
+  color: #66758e;
+  max-width: 620px;
+  margin: 0 auto;
+  min-height: 26px;
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+.hero-typed-caret {
+  background: #2865e8;
+  width: 2px;
+  height: 15px;
+  margin-left: 3px;
+  display: inline-block;
+  vertical-align: -2px;
+  animation: hero-caret 1.05s steps(1, end) infinite;
+}
+
+@keyframes hero-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+.hero-band .hero-actions {
+  justify-content: center;
+  margin-top: 26px;
+}
+
+.hero-band .hero-proof {
+  justify-content: center;
+  margin-top: 22px;
+}
+
+/* --- Карточка-блок --- */
+.home-block {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px 24px;
+  margin-bottom: 18px;
+  box-shadow: 0 4px 12px #17345c06;
+}
+
+.block-title {
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  display: flex;
+}
+
+.block-title h2 {
+  letter-spacing: -0.45px;
+  color: var(--ink);
+  margin: 0;
+  font-size: 19px;
+  font-weight: 650;
+}
+
+.block-title h2 span {
+  color: var(--sage);
+  font-weight: 650;
+}
+
+.block-link {
+  color: var(--muted-ink);
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  display: flex;
+}
+
+.block-link:hover {
+  color: var(--sage);
+  text-decoration: none;
+}
+
+/* --- Фильтр языков --- */
+.lang-filter {
+  background: var(--sage-light);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  gap: 3px;
+  padding: 3px;
+  display: inline-flex;
+}
+
+.lang-filter button {
+  color: var(--muted-ink);
+  background: 0 0;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 5px 11px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.lang-filter button:hover {
+  color: var(--sage);
+}
+
+.lang-filter button.active {
+  background: var(--surface);
+  color: var(--sage);
+  box-shadow: 0 1px 3px #17345c1f;
+}
+
+/* --- Сетка песенных карточек --- */
+.music-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 18px;
+  display: grid;
+}
+
+.music-item {
+  border: 1px solid transparent;
+  border-radius: 12px;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 9px;
+  display: flex;
+  min-width: 0;
+  transition: background 0.18s, border-color 0.18s;
+}
+
+.music-item:hover {
+  background: var(--sage-light);
+  border-color: var(--line);
+}
+
+.music-cover {
+  background: #e7eef8;
+  border-radius: 10px;
+  flex: none;
+  width: 68px;
+  height: 68px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 6px 16px #192f4d0b;
+}
+
+.music-cover img {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+  display: block;
+  transition: transform 0.4s;
+}
+
+.music-item:hover .music-cover img {
+  transform: scale(1.06);
+}
+
+.music-eq {
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+  display: flex;
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+}
+
+.music-eq i {
+  background: #fff;
+  border-radius: 1px;
+  width: 2px;
+  opacity: 0.9;
+  box-shadow: 0 1px 3px #0006;
+}
+
+.music-eq i:nth-child(1) {
+  height: 4px;
+}
+
+.music-eq i:nth-child(2) {
+  height: 10px;
+}
+
+.music-eq i:nth-child(3) {
+  height: 6px;
+}
+
+.music-eq i:nth-child(4) {
+  height: 11px;
+}
+
+.music-body {
+  flex-direction: column;
+  gap: 3px;
+  display: flex;
+  min-width: 0;
+}
+
+.music-body > a {
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+}
+
+.music-body > a:hover {
+  color: var(--sage);
+  text-decoration: none;
+}
+
+.music-artist {
+  color: var(--muted-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  overflow: hidden;
+}
+
+/* Плеер-заглушка: визуально сохраняет ритм блока, но не воспроизводит аудио */
+.track-player {
+  color: var(--muted-ink);
+  align-items: center;
+  gap: 7px;
+  margin-top: 7px;
+  display: flex;
+  opacity: 0.6;
+}
+
+.track-bar {
+  background: var(--line);
+  border-radius: 2px;
+  flex: 1;
+  height: 3px;
+  overflow: hidden;
+}
+
+.track-bar i {
+  background: var(--sage);
+  border-radius: 2px;
+  width: 0;
+  height: 100%;
+  display: block;
+}
+
+.track-time {
+  color: var(--muted-ink);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+}
+
+/* --- Блоки сайдбара --- */
+.side-block {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 18px;
+  box-shadow: 0 4px 12px #17345c06;
+}
+
+.side-title {
+  letter-spacing: -0.3px;
+  color: var(--ink);
+  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.side-note {
+  color: var(--ink);
+  background: var(--sage-light);
+  border-radius: 9px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.field input {
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  outline: 0;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  font-size: 12px;
+}
+
+.field input:focus {
+  border-color: var(--sage);
+}
+
+.check-row {
+  color: var(--muted-ink);
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 13px;
+  font-size: 11px;
+  display: flex;
+}
+
+.check-row input {
+  accent-color: var(--sage);
+  margin: 0;
+}
+
+.btn-block {
+  color: #fff;
+  background: var(--sage);
+  border: 0;
+  border-radius: 9px;
+  cursor: pointer;
+  width: 100%;
+  padding: 11px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.btn-block:hover {
+  filter: brightness(1.06);
+}
+
+.btn-soft {
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  cursor: pointer;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+}
+
+.btn-soft:hover {
+  border-color: var(--sage);
+  color: var(--sage);
+}
+
+.login-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.login-actions .btn-soft {
+  margin-top: 0;
+}
+
+.side-links {
+  justify-content: space-between;
+  margin-top: 13px;
+  font-size: 11px;
+  display: flex;
+}
+
+.side-links a {
+  color: var(--sage);
+}
+
+/* Список со счётчиками */
+.count-list {
+  flex-direction: column;
+  display: flex;
+}
+
+.count-list a {
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
+  align-items: center;
+  gap: 9px;
+  padding: 9px 2px;
+  font-size: 12px;
+  display: flex;
+}
+
+.count-list a:last-child {
+  border-bottom: 0;
+}
+
+.count-list a:hover {
+  color: var(--sage);
+  text-decoration: none;
+}
+
+.count-photo {
+  object-fit: cover;
+  background: #e7eef8;
+  border-radius: 50%;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  box-shadow: 0 2px 6px #192f4d14;
+  transition: transform 0.18s;
+}
+
+.count-list a:hover .count-photo {
+  transform: scale(1.07);
+}
+
+.count-name {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.count-badge {
+  color: var(--sage);
+  background: var(--sage-light);
+  border-radius: 999px;
+  flex: none;
+  padding: 2px 8px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+/* Статистика */
+.stat-row {
+  color: var(--muted-ink);
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 7px 0;
+  font-size: 12px;
+  display: flex;
+}
+
+.stat-row + .stat-row {
+  border-top: 1px solid var(--line);
+}
+
+.stat-row b {
+  color: var(--ink);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+/* --- Раскладка двух колонок --- */
+.home-main,
+.home-side {
+  min-width: 0;
+}
+
+.home-side {
+  align-self: start;
+}
+
+.home-main > .featured-slider {
+  margin-bottom: 18px;
+}
+
+.home-main > .home-block:last-child,
+.home-side > .side-block:last-child {
+  margin-bottom: 0;
+}
+
+.library-home .home-columns {
+  margin-bottom: 34px;
+}
+
+@media (max-width: 900px) {
+  .music-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hero-band {
+    padding: 40px 26px;
+  }
+}
+
+@media (max-width: 620px) {
+  .hero-band {
+    border-radius: 20px;
+    padding: 34px 18px;
+  }
+
+  .home-block {
+    padding: 18px 16px;
+  }
+
+  .side-block {
+    padding: 18px 16px;
+  }
+
+  .block-title {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+}
