@@ -88,7 +88,7 @@ function Song({ id }) {
             Аудиозапись пока не добавлена
           </p>
           <h1>{song.title}</h1>
-          {session?.isSuperAdmin && <Link to={`/editor?songId=${song.id}`}>Редактировать песню</Link>}
+          {session?.canPrepare && <Link to={`/editor?songId=${song.id}`}>Редактировать песню</Link>}
           {song.artistId ? <Link to={`/artist/${song.artistId}`}>{song.artistName ?? 'Исполнитель'}</Link> : <span>{song.artistName ?? 'Исполнитель не указан'}</span>}
           <p>
             {song.languageName}
