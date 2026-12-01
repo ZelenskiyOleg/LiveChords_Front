@@ -280,7 +280,12 @@ export default function Editor() {
       setLoadError('')
       if (!songId) {
         savedRecord.current = null
-        if (loadedSong.current) { const fresh = initialEditor(); editorRef.current = fresh; setEditor(fresh) }
+        if (loadedSong.current) {
+          const fresh = initialEditor()
+          editorRef.current = fresh
+          setEditor(fresh)
+          chooseCover(null)
+        }
         loadedSong.current = null
         newSongId.current = makeId()
         setSongLoading(false)
@@ -293,6 +298,10 @@ export default function Editor() {
         if (!response.ok) throw new Error(`Не удалось загрузить песню (HTTP ${response.status}).`)
         const song = await response.json()
         if (!active) return
+        setCoverFile(null)
+        if (coverPreviewRef.current) URL.revokeObjectURL(coverPreviewRef.current)
+        coverPreviewRef.current = song.coverUrl ?? ''
+        setCoverPreview(song.coverUrl ?? '')
         const sections = song.document.sections.map((section) => ({
           id: section.id, name: section.label, collapsed: false,
           lines: section.lines.map((line) => ({ id: line.id, text: line.text,
@@ -329,6 +338,7 @@ export default function Editor() {
       if (songLoading || loadError || (songId && loadedSong.current !== songId)) throw new Error('Сначала загрузите песню для редактирования.')
       const record = savedRecord.current
       const saved = await savePublishedSong(record?.id ?? newSongId.current, toProposal(current), coverFile, session.csrfToken, !record)
+      setCoverFile(null)
       savedRecord.current = { id: saved.id, version: saved.version }
       loadedSong.current = saved.id
       try { window.localStorage.removeItem(STORAGE_KEY) } catch { /* Публикация не зависит от локального хранилища. */ }
