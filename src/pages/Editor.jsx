@@ -20,6 +20,7 @@ import usePublic from '../api/usePublic.js'
 import { catalogPath } from '../api/public.js'
 import ApiState from '../components/ApiState.jsx'
 import useAuth from '../api/useAuth.js'
+import { beginAdminStepUp } from '../api/auth.js'
 import { deletePublishedSong, savePublishedSong } from '../api/drafts.js'
 
 const STORAGE_KEY = 'livechords.editor.mvp.new.v1'
@@ -233,6 +234,8 @@ export default function Editor() {
   const newSongId = useRef(makeId())
   const [editor, setEditor] = useState(loadEditor)
   const { session, loading: authLoading, error: authError, login } = useAuth()
+  const stepUpStarted = useRef(false)
+  const [stepUpError, setStepUpError] = useState('')
   const [draftSaving, setDraftSaving] = useState(false)
   const [songDeleting, setSongDeleting] = useState(false)
   const savedRecord = useRef(null)
@@ -265,6 +268,16 @@ export default function Editor() {
   const artists = artistState.data?.items ?? []
   const languages = languageState.data ?? []
   const selectedSequence = editor.composition.find((item) => item.id === editor.selectedSequenceId)
+
+  useEffect(() => {
+    if (!session?.canPrepare || session.adminActive || stepUpStarted.current) return
+    stepUpStarted.current = true
+    const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`
+    beginAdminStepUp(session.csrfToken, returnTo).catch((error) => {
+      stepUpStarted.current = false
+      setStepUpError(error.message)
+    })
+  }, [session?.canPrepare, session?.adminActive, session?.csrfToken])
 
   useEffect(() => {
     editorRef.current = editor
@@ -656,11 +669,12 @@ export default function Editor() {
   const selectedSection = editor.sections.find((section) => section.id === selectedSequence?.sectionId)
   const artistName = artists.find((artist) => artist.id === editor.artistId)?.name
 
-  if (authLoading || !session || !session.canPrepare) {
+  if (authLoading || !session || !session.canPrepare || !session.adminActive) {
     return <main className="page-container editor-page song-editor-page">
       <h1>Редактор песни</h1>
-      <p>{authLoading ? 'Проверка Live ID…' : authError || (!session ? 'Войдите в Live ID, чтобы создавать и редактировать песни.' : 'Создание и редактирование песен доступно только супер админу.')}</p>
+      <p>{authLoading ? 'Проверка Live ID…' : authError || (!session ? 'Войдите в Live ID, чтобы создавать и редактировать песни.' : !session.canPrepare ? 'У аккаунта нет права подготовки песен.' : stepUpError || 'Требуется административная MFA-проверка. Переходим к подтверждению…')}</p>
       {!authLoading && !session && <button type="button" className="editor-outline-button" onClick={() => login('/editor')}>Войти в Live ID</button>}
+      {stepUpError && session?.canPrepare && <button type="button" className="editor-outline-button" onClick={() => { stepUpStarted.current = false; setStepUpError(''); beginAdminStepUp(session.csrfToken, `${window.location.pathname}${window.location.search}${window.location.hash}`).catch((error) => setStepUpError(error.message)) }}>Повторить MFA-проверку</button>}
     </main>
   }
 
