@@ -1,37 +1,26 @@
 import { useState } from "react"
 import usePublic from "../api/usePublic.js"
 import { catalogPath } from "../api/public.js"
-import { createArtist } from "../api/artists.js"
+import { Link } from "react-router-dom"
+import ArtistFormDialog from "../components/ArtistFormDialog.jsx"
 import useAuth from "../api/useAuth.js"
 import ApiState, { Pagination } from "../components/ApiState.jsx"
 import { ArtistCard } from "../components/library.jsx"
 
 export default function Artists() {
   const [offset, setOffset] = useState(0)
-  const [name, setName] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const [createdName, setCreatedName] = useState('')
+  const [open, setOpen] = useState(false)
+  const [created, setCreated] = useState(null)
   const state = usePublic(catalogPath("artists", { offset }))
   const { session, loading: authLoading, error: authError } = useAuth()
   const artists = state.data?.items ?? []
-  const canManage = Boolean(session?.canModerate)
+  const canManage = Boolean(session?.canPrepare)
 
-  const submit = async (event) => {
-    event.preventDefault()
-    setError('')
-    setCreatedName('')
-    setSaving(true)
-    try {
-      const artist = await createArtist(name, session.csrfToken)
-      setName('')
-      setCreatedName(artist.name)
-      state.retry()
-    } catch (cause) {
-      setError(cause.message)
-    } finally {
-      setSaving(false)
-    }
+  function onCreated(artist) {
+    setOpen(false)
+    setCreated(artist)
+    setOffset(0)
+    state.retry()
   }
 
   return (
@@ -41,31 +30,11 @@ export default function Artists() {
           <h1>Исполнители</h1>
           <p>Авторы и команды LiveChords</p>
         </div>
+        {canManage && <button className="primary-button" type="button" onClick={() => { setCreated(null); setOpen(true) }}>Добавить исполнителя</button>}
       </div>
 
-      {canManage && (
-        <section className="admin-panel" aria-labelledby="artist-create-title">
-          <h2 id="artist-create-title">Добавить исполнителя</h2>
-          <form className="editor-fields" onSubmit={submit}>
-            <label>
-              Имя исполнителя
-              <input
-                autoComplete="organization"
-                maxLength={160}
-                required
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Например, Моя группа"
-              />
-            </label>
-            <button className="primary-button" type="submit" disabled={saving || !name.trim()}>
-              {saving ? 'Сохраняем…' : 'Добавить'}
-            </button>
-            {error && <p className="form-error" role="alert">{error}</p>}
-            {createdName && <p role="status">Исполнитель «{createdName}» добавлен.</p>}
-          </form>
-        </section>
-      )}
+      {canManage && <ArtistFormDialog open={open} onClose={() => setOpen(false)} onCreated={onCreated} session={session} />}
+      {created && <p role="status">Исполнитель «{created.name}» создан. <Link to={`/artist/${created.id}`}>Открыть карточку исполнителя</Link></p>}
 
       {authError && !authLoading && <p className="form-error" role="alert">{authError}</p>}
       <ApiState state={state} empty={Boolean(state.data) && !artists.length} emptyText="Исполнители пока не добавлены." />

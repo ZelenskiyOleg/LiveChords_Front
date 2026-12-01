@@ -21,7 +21,7 @@ import { catalogPath } from '../api/public.js'
 import ApiState from '../components/ApiState.jsx'
 import useAuth from '../api/useAuth.js'
 import { beginAdminStepUp } from '../api/auth.js'
-import { deletePublishedSong, savePublishedSong } from '../api/drafts.js'
+import { deletePublishedSong, isHttpVideoUrl, normalizeVideoUrls, savePublishedSong } from '../api/drafts.js'
 
 const STORAGE_KEY = 'livechords.editor.mvp.new.v1'
 const CHORDS = ['C', 'Cm', 'C7', 'Cmaj7', 'D', 'Dm', 'D7', 'E', 'Em', 'E7', 'F', 'Fm', 'G', 'G7', 'Am', 'A7', 'Bm', 'B7']
@@ -48,10 +48,19 @@ function lineCountLabel(count) {
   return 'строк'
 }
 
+function formatDuration(seconds) {
+  const total = Math.floor(seconds)
+  const s = total % 60
+  const m = Math.floor(total / 60) % 60
+  const h = Math.floor(total / 3600)
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`
+}
+
 function initialEditor() {
   const section = makeSection()
   const firstAppearance = { id: makeId(), sectionId: section.id }
   return {
+    videoUrls: [],
     title: '',
     artistId: '',
     languageId: '',
@@ -86,7 +95,7 @@ function loadEditor() {
     const composition = Array.isArray(saved.composition)
       ? saved.composition.filter((item) => sectionIds.has(item.sectionId)).map((item) => ({ ...item, id: item.id ?? makeId() }))
       : []
-    return { ...fallback, ...saved, sections, composition }
+    return { ...fallback, ...saved, videoUrls: Array.isArray(saved.videoUrls) ? saved.videoUrls.filter((url) => typeof url === 'string') : [], sections, composition }
   } catch {
     return fallback
   }
@@ -224,6 +233,11 @@ function updateLineInSection(editor, sectionId, lineId, update) {
   }
 }
 
+function chordPositionAtX(text, x, measure) {
+  const boundaries = [0, ...Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), part => part.index + part.segment.length)]
+  return boundaries.reduce((best, position) => Math.abs(measure(text.slice(0, position)) - x) < Math.abs(measure(text.slice(0, best)) - x) ? position : best, 0)
+}
+
 export default function Editor() {
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -249,9 +263,12 @@ export default function Editor() {
   const [openSectionMenu, setOpenSectionMenu] = useState(null)
   const [chordMenuOpen, setChordMenuOpen] = useState(false)
   const [draggedSectionId, setDraggedSectionId] = useState(null)
+  const [chordDrag, setChordDrag] = useState(null)
+  const chordDragRef = useRef(null)
   const [importError, setImportError] = useState('')
   const [coverFile, setCoverFile] = useState(null)
   const [audioFile, setAudioFile] = useState(null)
+  const [savedAudio, setSavedAudio] = useState(null)
   const [coverPreview, setCoverPreview] = useState('')
   const [historyAvailability, setHistoryAvailability] = useState({ undo: false, redo: false })
   const editorRef = useRef(editor)
@@ -293,6 +310,8 @@ export default function Editor() {
       setLoadError('')
       if (!songId) {
         savedRecord.current = null
+        setAudioFile(null)
+        setSavedAudio(null)
         if (loadedSong.current) {
           const fresh = initialEditor()
           editorRef.current = fresh
@@ -312,6 +331,8 @@ export default function Editor() {
         const song = await response.json()
         if (!active) return
         setCoverFile(null)
+        setAudioFile(null)
+        setSavedAudio(song.audioUrl ? { url: song.audioUrl, duration: song.audioDurationSeconds } : null)
         if (coverPreviewRef.current) URL.revokeObjectURL(coverPreviewRef.current)
         coverPreviewRef.current = song.coverUrl ?? ''
         setCoverPreview(song.coverUrl ?? '')
@@ -322,7 +343,7 @@ export default function Editor() {
         }))
         const restored = { ...initialEditor(), title: song.title, artistId: song.artistId ?? '',
           languageId: song.languageId, key: song.musicalKey ?? 'Не указана', bpm: song.bpm == null ? '' : String(song.bpm),
-          timeSignature: song.timeSignature ?? '4/4', youtubeUrl: song.youtubeUrl,
+          timeSignature: song.timeSignature ?? '4/4', youtubeUrl: song.youtubeUrl, videoUrls: Array.isArray(song.videoUrls) ? song.videoUrls : [],
           sections, composition: song.document.performanceOrder, activeSectionId: sections[0]?.id,
           selectedSequenceId: song.document.performanceOrder[0]?.id ?? null, arrangementMode: 'manual' }
         editorRef.current = restored
@@ -349,9 +370,15 @@ export default function Editor() {
       const current = mode === 'chordpro' ? parseChordPro(chordSourceRef.current, editorRef.current) : editorRef.current
       if (!current.title.trim() || !current.languageId) throw new Error('Укажите название песни и язык.')
       if (songLoading || loadError || (songId && loadedSong.current !== songId)) throw new Error('Сначала загрузите песню для редактирования.')
+      if (normalizeVideoUrls(current.videoUrls).some((url) => !isHttpVideoUrl(url))) throw new Error('Исправьте ссылки на видео: укажите корректные HTTP/HTTPS-ссылки.')
       const record = savedRecord.current
-      const saved = await savePublishedSong(record?.id ?? newSongId.current, toProposal(current), coverFile, session.csrfToken, !record)
+      const saved = await savePublishedSong(record?.id ?? newSongId.current, toProposal(current), coverFile, audioFile, session.csrfToken, !record)
       setCoverFile(null)
+      setAudioFile(null)
+      const refreshed = await fetch(`/api/songs/${encodeURIComponent(saved.id)}`, { headers: { Accept: 'application/json' } })
+      if (!refreshed.ok) throw new Error(`Песня сохранена, но не удалось обновить карточку (HTTP ${refreshed.status}).`)
+      const savedSong = await refreshed.json()
+      setSavedAudio(savedSong.audioUrl ? { url: savedSong.audioUrl, duration: savedSong.audioDurationSeconds } : null)
       savedRecord.current = { id: saved.id, version: saved.version }
       loadedSong.current = saved.id
       try { window.localStorage.removeItem(STORAGE_KEY) } catch { /* Публикация не зависит от локального хранилища. */ }
@@ -410,6 +437,47 @@ export default function Editor() {
     editorRef.current = next
     setEditor(next)
     setHistoryAvailability({ undo: true, redo: false })
+  }
+
+  function startChordDrag(event, sectionId, line, chord) {
+    if (event.button !== 0 || event.target.closest('button')) return
+    event.preventDefault()
+    event.stopPropagation()
+    event.currentTarget.setPointerCapture(event.pointerId)
+    const drag = { sectionId, lineId: line.id, chordId: chord.id, position: chord.position }
+    chordDragRef.current = drag
+    setChordDrag(drag)
+  }
+
+  function moveChordDrag(event) {
+    const drag = chordDragRef.current
+    if (!drag) return
+    const input = lineInputs.current[drag.lineId]
+    const line = editorRef.current.sections.find(section => section.id === drag.sectionId)?.lines.find(line => line.id === drag.lineId)
+    if (!input || !line) return
+    const style = getComputedStyle(input)
+    const ctx = document.createElement('canvas').getContext('2d')
+    if (!ctx) return
+    ctx.font = style.font
+    const x = event.clientX - input.getBoundingClientRect().left - parseFloat(style.paddingLeft) + input.scrollLeft
+    const position = chordPositionAtX(line.text, x, text => ctx.measureText(text).width)
+    chordDragRef.current = { ...drag, position }
+    setChordDrag(chordDragRef.current)
+  }
+
+  function finishChordDrag(event, cancelled = false) {
+    const drag = chordDragRef.current
+    if (!drag) return
+    chordDragRef.current = null
+    setChordDrag(null)
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId)
+    if (cancelled) return
+    const line = editorRef.current.sections.find(section => section.id === drag.sectionId)?.lines.find(line => line.id === drag.lineId)
+    if (!line || line.chords.find(chord => chord.id === drag.chordId)?.position === drag.position) return
+    commit(value => updateLineInSection(value, drag.sectionId, drag.lineId, item => ({
+      ...item,
+      chords: item.chords.map(chord => chord.id === drag.chordId ? { ...chord, position: drag.position } : chord).sort((a, b) => a.position - b.position),
+    })))
   }
 
   function undo() {
@@ -662,6 +730,7 @@ export default function Editor() {
       bpm: value.bpm ? Number(value.bpm) : null,
       timeSignature: value.timeSignature || null,
       youtubeUrl: value.youtubeUrl || null,
+      videoUrls: normalizeVideoUrls(value.videoUrls),
       document: createSongDocument(value),
     }
   }
@@ -721,6 +790,8 @@ export default function Editor() {
         <ApiState state={languageState} empty={false} />
       </section>
 
+
+
       <div className="editor-form editor-workbench">
         <section className="editor-main editor-workspace" aria-label="Текст и структура песни">
           <div className="editor-toolbar">
@@ -773,7 +844,7 @@ export default function Editor() {
                   <article
                     key={section.id}
                     className={`editor-section-card${draggedSectionId === section.id ? ' dragging' : ''}`}
-                    draggable
+                    draggable={!chordDrag}
                     onDragStart={() => setDraggedSectionId(section.id)}
                     onDragOver={(event) => event.preventDefault()}
                     onDrop={() => reorderSections(draggedSectionId, section.id)}
@@ -808,8 +879,15 @@ export default function Editor() {
                           <div className="editor-lyric-row" key={line.id}>
                             <div className="editor-chord-row" aria-label={line.chords.length ? `Аккорды: ${line.chords.map((chord) => chord.name).join(', ')}` : undefined}>
                               {line.chords.map((chord) => (
-                                <span className="editor-chord-chip" key={chord.id} style={{ left: `calc(${Math.max(0, chord.position)}ch + 12px)` }}>
-                                  {chord.name}
+                                <span className={`editor-chord-chip${chordDrag?.chordId === chord.id ? ' chord-dragging' : ''}`} key={chord.id}
+                                  onPointerDown={(event) => startChordDrag(event, section.id, line, chord)}
+                                  onPointerMove={moveChordDrag}
+                                  onPointerUp={finishChordDrag}
+                                  onPointerCancel={(event) => finishChordDrag(event, true)}
+                                  onLostPointerCapture={(event) => finishChordDrag(event, true)}
+                                  onDragStart={(event) => { event.preventDefault(); event.stopPropagation() }}>
+                                  <span className="editor-chord-prefix" aria-hidden="true">{line.text.slice(0, chordDrag?.chordId === chord.id ? chordDrag.position : chord.position)}</span>
+                                  <span className="editor-chord-label">{chord.name}</span>
                                   <button type="button" aria-label={`Удалить аккорд ${chord.name}`} onClick={() => commit((value) => updateLineInSection(value, section.id, line.id, (item) => ({ ...item, chords: item.chords.filter((entry) => entry.id !== chord.id) })))}><X size={11} /></button>
                                 </span>
                               ))}
@@ -881,25 +959,7 @@ export default function Editor() {
                   <button className="editor-outline-button danger-outline" type="button" onClick={removeSequenceLink} disabled={!selectedSequence}><Trash2 size={16} /> Удалить ссылку</button>
                   <button className="editor-outline-button" type="button" onClick={setAutomaticArrangement}><ListOrdered size={17} /> По порядку редактора</button>
                 </div>
-                <div className="public-representation">
-                  <p>Публичное представление</p>
-                  {editor.composition.length ? (
-                    <div className="public-preview">
-                      {editor.composition.map((item) => {
-                        const section = editor.sections.find((candidate) => candidate.id === item.sectionId)
-                        if (!section) return null
-                        return (
-                          <section key={item.id}>
-                            <h3>{section.name}</h3>
-                            {section.lines.filter((line) => line.text || line.chords.length).map((line) => (
-                              <p key={line.id}><span>{line.chords.map((chord) => `[${chord.name}]`).join(' ')}</span> {line.text}</p>
-                            ))}
-                          </section>
-                        )
-                      })}
-                    </div>
-                  ) : <p className="composition-empty">Публичная структура пока не задана.</p>}
-                </div>
+
               </section>
             </>
           )}
@@ -943,7 +1003,8 @@ export default function Editor() {
               <input ref={audioInput} className="editor-hidden-input" type="file" accept="audio/mpeg,audio/wav,audio/ogg,.mp3,.wav,.ogg" onChange={(event) => setAudioFile(event.target.files?.[0] ?? null)} />
               <button className="editor-outline-button" type="button" onClick={() => audioInput.current?.click()}><Upload size={17} /> {audioFile ? 'Заменить аудио' : 'Загрузить аудио'}</button>
               {audioFile && <div className="editor-selected-file"><Music2 size={16} /><span>{audioFile.name}</span><button className="editor-icon-button" type="button" aria-label="Убрать аудио" onClick={() => setAudioFile(null)}><X size={15} /></button></div>}
-              <small>MP3, WAV или OGG · до 50 МБ. Файл останется в этой вкладке.</small>
+              {savedAudio && <p>Сохранённая запись{savedAudio.duration != null ? ` · ${formatDuration(savedAudio.duration)}` : ''}</p>}
+              <small>MP3, WAV (PCM) или OGG (Vorbis) · до 50 МиБ. Выбранная запись загрузится при сохранении; существующая останется, если новую не выбирать.</small>
             </div>
           </details>
 
@@ -979,6 +1040,27 @@ export default function Editor() {
                 </div>
               ))}
               <button className="editor-text-button" type="button" onClick={addTranslation}><Plus size={15} /> Добавить перевод</button>
+            </div>
+          </details>
+
+          <details className="editor-accordion" open>
+            <summary>Видео</summary>
+            <div className="editor-accordion-content editor-video-links">
+        {editor.videoUrls.map((url, index) => {
+          const invalid = Boolean(url.trim()) && !isHttpVideoUrl(url)
+          return <div className="editor-video-row" key={index}>
+            <label htmlFor={`video-url-${index}`}>
+              Видео {index + 1}
+              <input id={`video-url-${index}`} type="url" value={url} placeholder="https://…"
+                aria-invalid={invalid} aria-describedby={invalid ? `video-url-error-${index}` : undefined}
+                onChange={(event) => commit((value) => ({ ...value, videoUrls: value.videoUrls.map((item, position) => position === index ? event.target.value : item) }))} />
+              {invalid && <span id={`video-url-error-${index}`} className="editor-import-error" role="alert">Укажите корректную HTTP/HTTPS-ссылку.</span>}
+            </label>
+            <button type="button" className="editor-icon-button" aria-label={`Удалить ссылку на видео ${index + 1}`}
+              onClick={() => commit((value) => ({ ...value, videoUrls: value.videoUrls.filter((_, position) => position !== index) }))}><Trash2 size={18} /></button>
+          </div>
+        })}
+        <button type="button" className="editor-outline-button" onClick={() => commit((value) => ({ ...value, videoUrls: [...value.videoUrls, ''] }))}><Plus size={18} /> Добавить ссылку</button>
             </div>
           </details>
 

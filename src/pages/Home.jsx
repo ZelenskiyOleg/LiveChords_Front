@@ -2,7 +2,6 @@ import { Link } from "react-router-dom"
 import usePublic from "../api/usePublic.js"
 import { catalogPath } from "../api/public.js"
 import ApiState from "../components/ApiState.jsx"
-import FeaturedSlider from "../components/FeaturedSlider.jsx"
 import HeroBand from "../components/HeroBand.jsx"
 import MusicItem from "../components/MusicItem.jsx"
 import { ArtistsCountList, LoginForm } from "../components/SideBlocks.jsx"
@@ -18,7 +17,6 @@ export default function Home() {
     <HeroBand stats="Публичный каталог" />
     <div className="home-columns"><div className="home-main">
       <ApiState state={songs} empty={Boolean(songs.data) && !items.length} />
-      <FeaturedSlider songs={items.slice(0, 5)} />
       <section className="home-block" aria-labelledby="catalog-title"><div className="block-title"><h2 id="catalog-title">Песни <span>каталога</span></h2><Link className="block-link" to="/musics">Все <ArrowRight /></Link></div>
       <div className="music-grid">{items.map((song) => <MusicItem key={song.id} song={song} />)}</div></section>
     </div><aside className="home-side" aria-label="Дополнительные разделы">

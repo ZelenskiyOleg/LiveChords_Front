@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import ArtistPhoto from './ArtistPhoto.jsx'
 
 export function SectionHeading({ title, to = '/musics', linkLabel = 'Все' }) {
   return (
@@ -59,5 +60,5 @@ export function SongRow({ song, compact = false }) {
 }
 
 export function ArtistCard({ artist }) {
-  return <Link className="artist-card" to={`/artist/${artist.id}`}><b>{artist.name}</b><small>{artist.songCount} песен</small></Link>
+  return <Link className="artist-card" to={`/artist/${artist.id}`}><ArtistPhoto src={artist.mainPhotoUrls?.[0]} className="artist-list-photo" /><span className="artist-card-text"><b>{artist.name}</b><small>{artist.songCount ?? 0} песен</small></span></Link>
 }

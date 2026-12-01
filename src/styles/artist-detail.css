@@ -1,0 +1,97 @@
+main.artist-detail {
+  padding-top: 0;
+}
+
+.artist-detail .artist-banner {
+  display: flex;
+  align-items: flex-end;
+  min-height: clamp(280px, 25vw, 480px);
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background-color: #292b2e;
+  color: #fff;
+}
+
+.artist-banner-inner {
+  display: flex;
+  align-items: flex-end;
+  gap: 32px;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 28px;
+}
+
+.artist-portrait-placeholder {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(144px, 12vw, 200px);
+  aspect-ratio: 1;
+  margin-bottom: -32px;
+  border: 6px solid var(--paper, #fff);
+  border-radius: 50%;
+  background: #41454a;
+  color: #e2e4e6;
+}
+
+.artist-portrait-placeholder svg {
+  width: 48%;
+  height: 48%;
+}
+
+.artist-detail .artist-banner h1 {
+  min-width: 0;
+  margin: 0 0 36px;
+  font-size: clamp(30px, 3.2vw, 56px);
+  font-weight: 300;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.artist-detail .artist-content {
+  min-height: 0;
+  padding-top: 80px;
+}
+
+.artist-song-count {
+  margin-left: 8px;
+  color: var(--muted-ink);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+@media (max-width: 620px) {
+  .artist-detail .artist-banner {
+    min-height: 260px;
+  }
+
+  .artist-banner-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+    padding: 32px 18px 0;
+  }
+
+  .artist-portrait-placeholder {
+    order: 1;
+    width: 112px;
+    margin-bottom: -24px;
+    border-width: 4px;
+  }
+
+  .artist-detail .artist-banner h1 {
+    margin: 0;
+    font-size: 32px;
+  }
+
+  .artist-detail .artist-content {
+    padding-top: 60px;
+  }
+
+  .artist-content .section-heading {
+    flex-wrap: wrap;
+    gap: 12px 20px;
+  }
+}

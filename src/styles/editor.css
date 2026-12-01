@@ -716,7 +716,7 @@
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
-  font-family: 'IBM Plex Mono', monospace;
+  font-family: var(--font-family);
   font-size: 13px;
   line-height: 1.8;
   tab-size: 2;
@@ -871,3 +871,24 @@
   .song-editor-page { padding: 22px 16px 40px; }
   .song-editor-page .editor-side-panel { position: static; }
 }
+
+/* Привязка перетягиваемого аккорда к символу строки. */
+.editor-chord-chip{left:0;gap:0;cursor:grab;touch-action:none;user-select:none;pointer-events:none}
+.editor-chord-chip>.editor-chord-label,.editor-chord-chip>button{pointer-events:auto}
+.editor-chord-prefix{visibility:hidden;white-space:pre;font:15px var(--font-family);pointer-events:none}
+.editor-lyric-input{font:15px var(--font-family)}
+.editor-chord-label{position:relative}
+.editor-chord-chip.chord-dragging{z-index:5;cursor:grabbing}
+.chord-dragging .editor-chord-label::after{content:"";position:absolute;left:0;top:0;width:2px;height:48px;background:var(--sage);pointer-events:none}
+
+.editor-metadata.editor-video-links { display: flex; flex-direction: column; align-items: stretch; }
+.editor-video-links h2 { margin: 0; font-size: 18px; }
+.editor-video-row { display: flex; align-items: flex-start; gap: 12px; }
+.editor-video-row label { flex: 1; min-width: 0; }
+.editor-video-row input { width: 100%; }
+.editor-video-row .editor-import-error { margin: 0; }
+.editor-video-links > button { align-self: flex-start; }
+
+.editor-accordion-content.editor-video-links{display:flex;flex-direction:column;gap:14px}
+.editor-video-links label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:600}
+.editor-video-links input{min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}

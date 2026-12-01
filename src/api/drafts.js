@@ -1,3 +1,20 @@
+/**
+ * Поле контракта NewSong из /api/openapi.json.
+ * @typedef {Object} SongVideoFields
+ * @property {string[] | null} [videoUrls] Полная замена массива; [] удаляет все ссылки.
+ */
+export function isHttpVideoUrl(value) {
+  if (typeof value !== 'string' || !/^https?:\/\//i.test(value.trim())) return false
+  try {
+    const url = new URL(value.trim())
+    return (url.protocol === 'https:' || url.protocol === 'http:') && Boolean(url.hostname)
+  } catch { return false }
+}
+
+export function normalizeVideoUrls(value) {
+  return Array.isArray(value) ? value.filter((url) => typeof url === 'string').map((url) => url.trim()).filter(Boolean) : []
+}
+
 function errorMessage(code, status, fallback) {
   const messages = {
     unauthenticated: 'Войдите в Live ID, чтобы управлять песнями.',
@@ -12,6 +29,9 @@ function errorMessage(code, status, fallback) {
     empty_performance: 'Добавьте текст или аккорды и включите секцию в структуру композиции.',
     invalid_song_metadata: 'Укажите название, язык и положительный темп, если он задан.',
     artist_id_required: 'Выберите исполнителя из каталога.',
+    audio_too_large: 'Аудиофайл превышает ограничение 50 МиБ.',
+    invalid_audio: 'Не удалось обработать аудио. Загрузите MP3, WAV (PCM) или OGG (Vorbis).',
+    duplicate_audio: 'Такая аудиозапись уже загружена.',
   }
   return messages[code] ?? `${fallback} (HTTP ${status}).`
 }
@@ -44,10 +64,12 @@ async function request(path, { method = 'GET', csrfToken, body, fallback = 'Не
   try { return await response.json() } catch { throw new Error('Сервер вернул некорректный ответ.') }
 }
 
-export async function savePublishedSong(id, proposal, coverFile, csrfToken, isNew) {
+/** @param {SongVideoFields & Record<string, unknown>} proposal */
+export async function savePublishedSong(id, proposal, coverFile, audioFile, csrfToken, isNew) {
   const form = new FormData()
   form.append('song', new Blob([JSON.stringify(proposal)], { type: 'application/json' }))
   if (coverFile) form.append('cover', coverFile)
+  if (audioFile) form.append('audio', audioFile)
   let response
   try {
     response = await fetch(isNew ? '/api/songs' : `/api/songs/${encodeURIComponent(id)}`, {
