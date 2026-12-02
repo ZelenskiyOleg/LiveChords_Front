@@ -1,33 +1,27 @@
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import usePublic from "../api/usePublic.js"
 import { catalogPath } from "../api/public.js"
 import ApiState from "../components/ApiState.jsx"
-import HeroBand from "../components/HeroBand.jsx"
 import MusicItem from "../components/MusicItem.jsx"
-import { ArtistsCountList, LoginForm } from "../components/SideBlocks.jsx"
-import useAuth from "../api/useAuth.js"
-import { ArrowRight } from "../components/library.jsx"
+import { Search } from "lucide-react"
 
 export default function Home() {
+  const navigate = useNavigate()
   const songs = usePublic(catalogPath("songs", { limit: 16 }))
-  const artists = usePublic(catalogPath("artists", { limit: 10 }))
-  const { session, loading: authLoading } = useAuth()
   const items = songs.data?.items ?? []
   return <main className="page-container library-home">
-    <HeroBand stats="Публичный каталог" />
-    <div className="home-columns"><div className="home-main">
+    <form className="home-catalog-search" role="search" onSubmit={(event) => {
+      event.preventDefault()
+      const query = new FormData(event.currentTarget).get('q').trim()
+      if (query) navigate(`/search?q=${encodeURIComponent(query)}`)
+    }}>
+      <input type="search" name="q" placeholder="Поиск песен и исполнителей" aria-label="Поиск песен и исполнителей" required />
+      <button type="submit" aria-label="Найти"><Search aria-hidden="true" strokeWidth={1.5} /></button>
+    </form>
+    <section className="home-catalog" aria-labelledby="catalog-title">
+      <div className="home-catalog-heading"><h1 id="catalog-title">Песни каталога</h1><Link to="/musics">Все песни</Link></div>
       <ApiState state={songs} empty={Boolean(songs.data) && !items.length} />
-      <section className="home-block" aria-labelledby="catalog-title"><div className="block-title"><h2 id="catalog-title">Песни <span>каталога</span></h2><Link className="block-link" to="/musics">Все <ArrowRight /></Link></div>
-      <div className="music-grid">{items.map((song) => <MusicItem key={song.id} song={song} />)}</div></section>
-    </div><aside className="home-side" aria-label="Дополнительные разделы">
-      {authLoading ? (
-        <section className="side-block" role="status">Проверяем аккаунт…</section>
-      ) : session ? (
-        <>
-          <ApiState state={artists} empty={Boolean(artists.data) && !artists.data.items.length} emptyText="Исполнители пока не добавлены." />
-          {artists.data && <ArtistsCountList artists={artists.data.items} />}
-        </>
-      ) : <LoginForm />}
-    </aside></div>
+      <div className="music-grid">{items.map((song) => <MusicItem key={song.id} song={song} />)}</div>
+    </section>
   </main>
 }

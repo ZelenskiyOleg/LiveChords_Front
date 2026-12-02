@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   ArrowDown,
@@ -11,14 +11,22 @@ import {
   Copy,
   Pencil,
   Video,
+  ChevronLeft,
+  ChevronRight,
   Play,
   Pause,
 } from 'lucide-react'
 import usePublic from '../api/usePublic.js'
+import { getVersionOriginals, getDocumentSource, displaySongDocument } from '../api/songCovers.js'
 import ApiState from '../components/ApiState.jsx'
+import SongRelations from '../components/SongRelations.jsx'
 import AudioScrubber from '../components/AudioScrubber.jsx'
+import { pauseOtherAudio } from '../components/audioPlayback.js'
+import ArtistPhoto from '../components/ArtistPhoto.jsx'
+import FittedLyricSection from '../components/FittedLyricSection.jsx'
 import useAuth from '../api/useAuth.js'
 import Velaris from '../components/ui/velaris.tsx'
+import { GrainGradient } from '@paper-design/shaders-react'
 import { isHttpVideoUrl, normalizeVideoUrls } from '../api/drafts.js'
 
 const ROOTS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -52,28 +60,63 @@ function Song({ id }) {
   const { session } = useAuth()
   const state = usePublic(`/api/songs/${encodeURIComponent(id)}`)
   const song = state.data
+  const [relationRevision, setRelationRevision] = useState(0)
+  const [coverLinks, setCoverLinks] = useState({ data: null, error: null, loading: true })
+  const [chosenOriginal, setChosenOriginal] = useState('')
+  useEffect(() => {
+    if (!song?.id) return
+    const controller = new AbortController()
+    async function load() {
+      await Promise.resolve()
+      if (controller.signal.aborted) return
+      setCoverLinks({ data: null, error: null, loading: true })
+      try {
+        const data = await getVersionOriginals(song.id, controller.signal)
+        if (!controller.signal.aborted) setCoverLinks({ data, error: null, loading: false })
+      } catch (error) {
+        if (!controller.signal.aborted) setCoverLinks({ data: null, error, loading: false })
+      }
+    }
+    load()
+    return () => controller.abort()
+  }, [song?.id, relationRevision])
+  const source = getDocumentSource(song, coverLinks.data, chosenOriginal)
+  const originals = source.originals
+  const originalId = source.selected?.songId
+  const originalState = usePublic(originalId ? `/api/songs/${encodeURIComponent(originalId)}` : null)
+  const songDocument = displaySongDocument(song, source, originalState.data)
+
   const videoUrls = [...new Set(normalizeVideoUrls([...(song?.videoUrls ?? []), song?.youtubeUrl]).filter(isHttpVideoUrl))]
   const [activeVideo, setActiveVideo] = useState(null)
+  const [videoIndex, setVideoIndex] = useState(0)
+  const currentVideoIndex = videoUrls.length ? videoIndex % videoUrls.length : 0
+  function changeVideo(direction) {
+    setActiveVideo(null)
+    setVideoIndex((currentVideoIndex + direction + videoUrls.length) % videoUrls.length)
+  }
   const artistState = usePublic(song?.artistId ? `/api/artists/${encodeURIComponent(song.artistId)}` : null)
-  const [artistImageFailed, setArtistImageFailed] = useState(false)
-  const sections = useMemo(
-    () => song ? song.document.performanceOrder.reduce((groups, appearance) => {
+  const sections = songDocument ? songDocument.performanceOrder.reduce((groups, appearance) => {
       const previous = groups.at(-1)
       if (previous?.id === appearance.sectionId) {
         previous.repeatCount += 1
       } else {
         groups.push({
-          ...song.document.sections.find((section) => section.id === appearance.sectionId),
+          ...songDocument.sections.find((section) => section.id === appearance.sectionId),
           appearanceId: appearance.id,
           repeatCount: 1,
         })
       }
       return groups
-    }, []) : [],
-    [song],
-  )
+    }, []) : []
 
   const [heroPalette, setHeroPalette] = useState({})
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const update = () => setReducedMotion(preference.matches)
+    preference.addEventListener('change', update)
+    return () => preference.removeEventListener('change', update)
+  }, [])
   const velarisColors = useMemo(() => {
     const colors = Object.values(heroPalette).map(value => {
       const channels = value.match(/\d+/g)
@@ -132,6 +175,22 @@ function Song({ id }) {
   const [reading, setReading] = useState(false)
   const [showStructure, setShowStructure] = useState(false)
   const [contentTab, setContentTab] = useState('lyrics')
+  const contentTabsRef = useRef(null)
+  useLayoutEffect(() => {
+    const tabs = contentTabsRef.current
+    if (!tabs) return
+    const updateIndicator = () => {
+      const selected = tabs.querySelector('[aria-selected="true"]')
+      if (!selected) return
+      tabs.style.setProperty('--tab-left', `${selected.offsetLeft}px`)
+      tabs.style.setProperty('--tab-width', selected.offsetWidth)
+    }
+    updateIndicator()
+    const observer = new ResizeObserver(updateIndicator)
+    observer.observe(tabs)
+    tabs.querySelectorAll('button').forEach(button => observer.observe(button))
+    return () => observer.disconnect()
+  }, [contentTab, song?.id])
   const [instrument, setInstrument] = useState('Гитара')
   const [audioError, setAudioError] = useState(false)
   const [showAudio, setShowAudio] = useState(false)
@@ -157,10 +216,7 @@ function Song({ id }) {
   }
 
   const key = useMemo(() => (song ? song.musicalKey ? transposeChord(song.musicalKey, steps) : 'Не указана' : ''), [song, steps])
-  const chords = useMemo(
-    () => (song ? [...new Set(song.document.sections.flatMap((section) => section.lines.flatMap((line) => line.chords.map((chord) => transposeChord(chord.symbol, steps)))))] : []),
-    [song, steps],
-  )
+  const chords = songDocument ? [...new Set(songDocument.sections.flatMap((section) => section.lines.flatMap((line) => line.chords.map((chord) => transposeChord(chord.symbol, steps)))))] : []
 
   if (!song) return <main className="page-container legal-page"><ApiState state={state} /><Link to="/musics">Вернуться в каталог</Link></main>
 
@@ -168,18 +224,15 @@ function Song({ id }) {
 
   return (
     <main className="song-page">
+      <div className="song-page-shader" aria-hidden="true">
+        <GrainGradient width="100%" height="100%" colors={velarisColors} colorBack="#ffffff" shape="ripple" softness={0.75} intensity={0.35} noise={0.18} speed={reducedMotion ? 0 : 0.2} maxPixelCount={1000000} />
+      </div>
       <div className="song-hero" style={{ ...heroLayout, ...heroPalette }}>
         {song.coverUrl && <img className="song-overview-backdrop" crossOrigin="anonymous" onLoad={extractCoverColors} src={song.coverUrl} alt="" aria-hidden="true" />}
         <Velaris className="song-hero-velaris" height="100%" colors={velarisColors} bg="#101b26" speed={2} grain={0.15} />
         <div className="page-container song-hero-inner">
-          <div className="song-breadcrumb">
-            <Link to="/musics">Песни</Link>
-            <span>/</span>
-            <span>{song.title}</span>
-          </div>
-
           <div className={`song-hero-layout${videoUrls.length ? ' has-video' : ''}`}>
-          <section className="song-overview">
+          <section className={`song-overview${song.coverUrl ? ' has-cover' : ''}`}>
             {(song.coverUrl || song.audioUrl) && (
               <div className="song-cover-player">
                 {song.coverUrl && <img className="song-cover-image" src={song.coverUrl} alt={`Обложка песни «${song.title}»`} />}
@@ -192,16 +245,16 @@ function Song({ id }) {
             )}
             <div className="song-overview-text">
               <h1>{song.title}</h1>
+              {(song.isCover || song.isTranslation) && <p>{[song.isCover && 'Кавер', song.isTranslation && 'Перевод'].filter(Boolean).join(' · ')}</p>}
               {song.artistId ? (
                 <Link className="song-artist" to={`/artist/${song.artistId}`}>
-                  <span className="song-artist-avatar" aria-hidden="true">
-                    {artistState.data?.imageUrl && !artistImageFailed ? (
-                      <img src={artistState.data.imageUrl} alt="" onError={() => setArtistImageFailed(true)} />
-                    ) : (song.artistName || 'Исполнитель').split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase()}
-                  </span>
+                  <ArtistPhoto src={artistState.data?.mainPhotoUrls?.[0]} className="song-artist-avatar" />
                   <span>{song.artistName ?? 'Исполнитель'}</span>
                 </Link>
               ) : <span>{song.artistName ?? 'Исполнитель не указан'}</span>}
+              {song.audioUrl && <button type="button" className="song-mobile-play" aria-label={audioPlaying ? 'Приостановить аудио' : 'Воспроизвести аудио'} aria-expanded={showAudio} aria-controls="song-audio-player" onClick={toggleAudio}>
+                {audioPlaying ? <Pause size={28} /> : <Play size={28} fill="currentColor" />}
+              </button>}
               <dl className="song-overview-facts">
                 <div><dt>Тональность</dt><dd>{key}</dd></div>
                 <div><dt>Темп</dt><dd>{song.bpm == null ? 'Не указан' : `${song.bpm} BPM`}</dd></div>
@@ -209,8 +262,9 @@ function Song({ id }) {
                 <div><dt>Размер</dt><dd>{song.timeSignature ?? 'Не указан'}</dd></div>
               </dl>
               {song.audioUrl && (
-                <div id="song-audio-player" hidden={!showAudio}>
-                  <audio ref={audioRef} className="song-audio" hidden preload="none" onTimeUpdate={(event) => setAudioTime(event.currentTarget.currentTime)} onDurationChange={(event) => setAudioDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)} src={song.audioUrl} onPlay={() => setAudioPlaying(true)} onPause={() => setAudioPlaying(false)} onEnded={() => setAudioPlaying(false)} onError={() => setAudioError(true)} onCanPlay={() => setAudioError(false)} />
+                <div id="song-audio-player" className={`song-audio-panel${showAudio ? ' is-open' : ''}`} aria-hidden={!showAudio} inert={!showAudio}>
+                  <div className="song-audio-clip">
+                  <audio ref={audioRef} className="song-audio" hidden preload="none" onTimeUpdate={(event) => setAudioTime(event.currentTarget.currentTime)} onDurationChange={(event) => setAudioDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)} src={song.audioUrl} onPlay={event => { pauseOtherAudio(event.currentTarget); setAudioPlaying(true) }} onPause={() => setAudioPlaying(false)} onEnded={() => setAudioPlaying(false)} onError={() => setAudioError(true)} onCanPlay={() => setAudioError(false)} />
                   <div className="song-audio-controls" role="group" aria-label="Аудиоплеер">
                     <button type="button" onClick={toggleAudio} aria-label={audioPlaying ? 'Приостановить аудио' : 'Воспроизвести аудио'}>
                       {audioPlaying ? <Pause size={16} /> : <Play size={16} />}
@@ -222,13 +276,16 @@ function Song({ id }) {
                     <span>{formatDuration(audioTime)} / {formatDuration(audioDuration)}</span>
                   </div>
                   {audioError && <p role="alert">Не удалось воспроизвести аудиозапись.</p>}
+                  </div>
                 </div>
               )}
+
             </div>
           </section>
           {videoUrls.length > 0 && (
-            <div className="song-hero-video">
-              {videoUrls.map((url, index) => {
+            <div className="song-hero-video" role="region" aria-roledescription="карусель" aria-label="Видео песни">
+              {videoUrls.slice(currentVideoIndex, currentVideoIndex + 1).map((url) => {
+                const index = currentVideoIndex
                 const youtubeId = getYoutubeId(url)
                 const title = `Видео к песне «${song.title}» — ${index + 1}`
                 if (youtubeId) return (
@@ -244,8 +301,15 @@ function Song({ id }) {
                   </div>
                 )
                 if (/\.(mp4|webm|ogg)$/i.test(new URL(url).pathname)) return <video key={url} className="song-video-preview" src={url} controls preload="metadata" aria-label={title} onPlay={() => audioRef.current?.pause()} />
-                return <a className="song-video-external" key={url} href={url} target="_blank" rel="noopener noreferrer"><Video size={20} /> Открыть видео {index + 1}</a>
+                return <a className="song-video-preview song-video-external" key={url} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Открыть видео ${index + 1} в новой вкладке`}><Video size={36} aria-hidden="true" /></a>
               })}
+              {videoUrls.length > 1 && <div className="song-video-controls">
+                <button type="button" aria-label="Предыдущее видео" onClick={() => changeVideo(-1)}><ChevronLeft size={18} aria-hidden="true" /></button>
+                <div className="song-video-dots" role="group" aria-label="Выбрать видео">
+                  {videoUrls.map((url, index) => <button key={url} type="button" aria-label={`Видео ${index + 1}`} aria-pressed={index === currentVideoIndex} onClick={() => { setActiveVideo(null); setVideoIndex(index) }} />)}
+                </div>
+                <button type="button" aria-label="Следующее видео" onClick={() => changeVideo(1)}><ChevronRight size={18} aria-hidden="true" /></button>
+              </div>}
             </div>
           )}
           </div>
@@ -253,12 +317,13 @@ function Song({ id }) {
       </div>
 
       <div className="page-container song-content">
-        <div className="song-content-tabs" role="tablist" aria-label="Содержание песни">
-          {[['lyrics', 'Слова'], ['translations', 'Переводы']].map(([value, label]) => (
+        <div ref={contentTabsRef} className="song-content-tabs" role="tablist" aria-label="Содержание песни">
+          {[['lyrics', 'Слова'], ['translations', 'Переводы'], ['guides', 'Гайды']].map(([value, label]) => (
             <button key={value} type="button" role="tab" id={`song-tab-${value}`} aria-controls={`song-panel-${value}`} aria-selected={contentTab === value} tabIndex={contentTab === value ? 0 : -1} onClick={() => setContentTab(value)} onKeyDown={(event) => {
               if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
               event.preventDefault()
-              const next = event.key === 'Home' ? 'lyrics' : event.key === 'End' ? 'translations' : value === 'lyrics' ? 'translations' : 'lyrics'
+              const tabs = ['lyrics', 'translations', 'guides']
+              const next = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs.at(-1) : tabs[(tabs.indexOf(value) + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]
               setContentTab(next)
               document.getElementById(`song-tab-${next}`)?.focus()
             }}>{label}</button>
@@ -304,50 +369,7 @@ function Song({ id }) {
           <button type="button" className={showStructure ? 'toolbar-selected' : ''} aria-expanded={showStructure} aria-controls="song-structure-panel" onClick={() => setShowStructure(value => !value)}>
             Структура
           </button>
-        </div>
-
-
-
-        <div id="song-structure-panel" className={`song-structure-panel${showStructure ? ' is-open' : ''}`} aria-hidden={!showStructure} inert={!showStructure}>
-          <div className="song-structure-clip">
-        <div className="song-structure">
-          <span>СТРУКТУРА</span>
-          {sections.map((section, index) => (
-            <a key={section.appearanceId} href={`#section-${index}`}>
-              {section.label}{section.repeatCount > 1 && ` x${section.repeatCount}`}
-            </a>
-          ))}
-        </div>
-          </div>
-        </div>
-
-        <div className={`lyrics-layout${reading ? ' lyrics-layout-reading' : ''}`}>
-          <div className="lyrics-column" style={{ overflowX: 'auto' }}>
-            {!sections.length && <p>Текст песни пока не добавлен.</p>}
-            {sections.map((section, index) => (
-              <section id={`section-${index}`} key={section.appearanceId} className="lyric-section">
-                <span className="section-label">{section.label}{section.repeatCount > 1 && ` x${section.repeatCount}`}</span>
-                {section.lines.map((line, lineNumber) => (
-                  <div className="lyric-line" key={lineNumber} style={{ fontSize: `${effectiveSize}px`, width: 'max-content', minWidth: '100%' }}>
-                    {showChords && (
-                      <span className="chord-line" style={{ position: 'relative', display: 'block', minHeight: '1.5em', fontFamily: 'var(--font-family)', fontSize: 'inherit' }}>
-                        {line.chords.map((chord, chordIndex) => (
-                          <span key={chordIndex} style={{ position: 'absolute', left: 0, marginRight: 0, whiteSpace: 'pre' }}>
-                            <span aria-hidden="true" style={{ visibility: 'hidden', fontWeight: 400 }}>{chordPrefix(line.text, chord.position)}</span>
-                            {transposeChord(chord.symbol, steps)}
-                          </span>
-                        ))}
-                      </span>
-                    )}
-                    {showText && <span style={{ whiteSpace: 'pre', fontFamily: 'var(--font-family)', fontSize: 'inherit' }}>{line.text}</span>}
-                  </div>
-                ))}
-              </section>
-            ))}
-          </div>
-
-          <aside className="song-actions">
-            <h3>Инструменты</h3>
+          <section className="song-toolbar-actions" aria-label="Инструменты песни">
             <div className="action-buttons">
               <button type="button" onClick={() => window.print()}>
                 <Printer size={16} />
@@ -370,18 +392,74 @@ function Song({ id }) {
                       .join('\n\n'),
                   )
                 }
+                disabled={!songDocument}
               >
                 <Copy size={16} />
                 Копировать
               </button>
               {session?.canPrepare && (
-                <Link className="song-edit-action" to={`/editor?songId=${song.id}`}>
+                <Link className="song-edit-action" to={`/editor?songId=${song.id}${source.requiresSource && originalId ? `&sourceId=${encodeURIComponent(originalId)}` : ''}`}>
                   <Pencil size={16} />
                   Редактировать песню
                 </Link>
               )}
             </div>
 
+          </section>
+        </div>
+
+
+
+        <div id="song-structure-panel" className={`song-structure-panel${showStructure ? ' is-open' : ''}`} aria-hidden={!showStructure} inert={!showStructure}>
+          <div className="song-structure-clip">
+        <div className="song-structure">
+          <span>СТРУКТУРА</span>
+          {sections.map((section, index) => (
+            <a key={section.appearanceId} href={`#section-${index}`}>
+              {section.label}{section.repeatCount > 1 && ` x${section.repeatCount}`}
+            </a>
+          ))}
+        </div>
+          </div>
+        </div>
+
+            {source.requiresSource && <ApiState state={{ ...coverLinks, retry: () => setRelationRevision(value => value + 1) }} />}
+            {source.missingTypes.map(type => <p role="status" key={type}>{type === 'cover' ? 'Оригинал кавера недоступен.' : 'Оригинал перевода недоступен.'} Опубликованный источник не найден; сохранённая копия документа не отображается.</p>)}
+            {originals.length > 0 && <div>
+              {originals.length > 1 && <label>Оригинал для отображения <select value={`${source.selected.type}:${originalId}`} onChange={event => setChosenOriginal(event.target.value)}>{originals.map(item => <option key={`${item.type}:${item.songId}`} value={`${item.type}:${item.songId}`}>{item.type === 'cover' ? 'Кавер' : 'Перевод'} — {item.title}{item.artistName ? ` — ${item.artistName}` : ''}</option>)}</select></label>}
+              {originalState.error?.status === 404 ? <p role="status">Выбранный оригинал недоступен. <button type="button" onClick={originalState.retry}>Повторить</button></p> : <ApiState state={originalState} />}
+            </div>}
+        <div className={`lyrics-layout${reading ? ' lyrics-layout-reading' : ''}`}>
+          <div className="lyrics-column">
+            {songDocument && !sections.length && <p>Текст песни пока не добавлен.</p>}
+            {sections.map((section, index) => (
+              <FittedLyricSection fontSize={effectiveSize} id={`section-${index}`} key={section.appearanceId} className={`lyric-section${section.lines.some(line => line.chords.length) ? '' : ' lyric-section-text-only'}`}>
+                <span className="section-label">{section.label}{section.repeatCount > 1 && ` x${section.repeatCount}`}</span>
+                {section.lines.map((line, lineNumber) => (
+                  <div className="lyric-line" key={lineNumber} style={{ fontSize: `${effectiveSize}px`, width: 'max-content', minWidth: '100%' }}>
+                    {showChords && section.lines.some(item => item.chords.length) && (
+                      <span className="chord-line" style={{ position: 'relative', display: line.text.trim() ? 'block' : 'flex', gap: '0.67em', minHeight: '1.5em', fontFamily: 'var(--font-family)', fontSize: 'inherit' }}>
+                        {line.chords.map((chord, chordIndex) => (
+                          <span key={chordIndex} style={{ position: line.text.trim() ? 'absolute' : 'relative', left: 0, marginRight: 0, whiteSpace: 'pre' }}>
+                            {line.text.trim() && <span aria-hidden="true" style={{ visibility: 'hidden', fontWeight: 400 }}>{chordPrefix(line.text, chord.position)}</span>}
+                            {transposeChord(chord.symbol, steps)}
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                    {showText && (line.text.trim() || !line.chords.length) && <span style={{ whiteSpace: 'pre', fontFamily: 'var(--font-family)', fontSize: 'inherit' }}>{line.text}</span>}
+                  </div>
+                ))}
+              </FittedLyricSection>
+            ))}
+          </div>
+
+        </div>
+        </div>
+        <div role="tabpanel" id="song-panel-translations" aria-labelledby="song-tab-translations" hidden={contentTab !== 'translations'}>
+          <SongRelations songId={song.id} session={session} onChange={() => { setCoverLinks({ data: null, error: null, loading: true }); setRelationRevision(value => value + 1); state.retry(); originalState.retry() }} />
+        </div>
+        <div role="tabpanel" id="song-panel-guides" aria-labelledby="song-tab-guides" hidden={contentTab !== 'guides'}>
             <div className="chord-diagrams">
               <h3>Аккорды</h3>
               <div className="instrument-tabs">
@@ -410,12 +488,8 @@ function Song({ id }) {
                 ))}
               </div>
             </div>
-          </aside>
         </div>
-        </div>
-        <div role="tabpanel" id="song-panel-translations" aria-labelledby="song-tab-translations" hidden={contentTab !== 'translations'}>
-          <p className="song-translations-empty">Переводы пока не добавлены.</p>
-        </div>
+
 
 
       </div>

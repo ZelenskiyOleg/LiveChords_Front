@@ -879,6 +879,9 @@
 .editor-lyric-input{font:15px var(--font-family)}
 .editor-chord-label{position:relative}
 .editor-chord-chip.chord-dragging{z-index:5;cursor:grabbing}
+.editor-chord-row-instrumental{display:flex;flex-wrap:wrap;gap:8px 12px;height:auto;min-height:20px}
+.editor-chord-row-instrumental .editor-chord-chip{position:relative;left:auto;top:auto}
+.editor-chord-row-instrumental .editor-chord-prefix{display:none}
 .chord-dragging .editor-chord-label::after{content:"";position:absolute;left:0;top:0;width:2px;height:48px;background:var(--sage);pointer-events:none}
 
 .editor-metadata.editor-video-links { display: flex; flex-direction: column; align-items: stretch; }

@@ -3,6 +3,12 @@
  * @typedef {Object} SongVideoFields
  * @property {string[] | null} [videoUrls] Полная замена массива; [] удаляет все ссылки.
  */
+/**
+ * Дополнение NewSong: при PUT пропуск/null сохраняет значение, false задаётся явно.
+ * @typedef {Object} NewSongFlags
+ * @property {boolean | null} [isCover]
+ * @property {boolean | null} [isTranslation]
+ */
 export function isHttpVideoUrl(value) {
   if (typeof value !== 'string' || !/^https?:\/\//i.test(value.trim())) return false
   try {
@@ -13,6 +19,10 @@ export function isHttpVideoUrl(value) {
 
 export function normalizeVideoUrls(value) {
   return Array.isArray(value) ? value.filter((url) => typeof url === 'string').map((url) => url.trim()).filter(Boolean) : []
+}
+
+export function getSongVideoUrls(song) {
+  return [...new Set(normalizeVideoUrls([...normalizeVideoUrls(song.videoUrls), song.youtubeUrl]))]
 }
 
 function errorMessage(code, status, fallback) {
@@ -26,6 +36,8 @@ function errorMessage(code, status, fallback) {
     draft_version_conflict: 'Песня изменена в другом окне. Обновите редактор перед сохранением.',
     conflict: 'Песня изменена в другом окне. Изменения не перезаписаны; требуется загрузить актуальную версию.',
     invalid_song: 'Проверьте название, язык и содержание песни.',
+    cover_relations_exist: 'Нельзя снять признак кавера: у песни есть связи с оригиналами, в том числе недоступными. Сначала удалите связи кавера.',
+    translation_relations_exist: 'Нельзя снять признак перевода: у песни есть связи с оригиналами, в том числе недоступными. Сначала удалите связи перевода.',
     empty_performance: 'Добавьте текст или аккорды и включите секцию в структуру композиции.',
     invalid_song_metadata: 'Укажите название, язык и положительный темп, если он задан.',
     artist_id_required: 'Выберите исполнителя из каталога.',
@@ -115,7 +127,8 @@ export function createImportSubmission(send = importSongs) {
 /** @param {SongVideoFields & Record<string, unknown>} proposal */
 export async function savePublishedSong(id, proposal, coverFile, audioFile, csrfToken, isNew) {
   const form = new FormData()
-  form.append('song', new Blob([JSON.stringify(proposal)], { type: 'application/json' }))
+  const song = Array.isArray(proposal.videoUrls) ? { ...proposal, youtubeUrl: null } : proposal
+  form.append('song', new Blob([JSON.stringify(song)], { type: 'application/json' }))
   if (coverFile) form.append('cover', coverFile)
   if (audioFile) form.append('audio', audioFile)
   let response

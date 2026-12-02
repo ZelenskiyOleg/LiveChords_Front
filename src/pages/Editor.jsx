@@ -17,16 +17,19 @@ import {
   X,
 } from 'lucide-react'
 import usePublic from '../api/usePublic.js'
-import { catalogPath } from '../api/public.js'
+import { catalogPath, getPublic } from '../api/public.js'
 import ApiState from '../components/ApiState.jsx'
 import useAuth from '../api/useAuth.js'
+import { OriginalSearch } from '../components/SongRelations.jsx'
+import { MUSIC_SERVICES, buildMusicLinks, isMusicLink } from '../api/musicLinks.js'
+import { saveCover, songFlags, getVersionOriginals, savedDocumentMode } from '../api/songCovers.js'
 import { beginAdminStepUp } from '../api/auth.js'
-import { resolveImportArtist, loadImportPreview, loadImportAttachment, deletePublishedSong, isHttpVideoUrl, normalizeVideoUrls, savePublishedSong } from '../api/drafts.js'
+import { resolveImportArtist, loadImportPreview, loadImportAttachment, deletePublishedSong, getSongVideoUrls, isHttpVideoUrl, normalizeVideoUrls, savePublishedSong } from '../api/drafts.js'
 
 const STORAGE_KEY = 'livechords.editor.mvp.new.v1'
 const CHORDS = ['C', 'Cm', 'C7', 'Cmaj7', 'D', 'Dm', 'D7', 'E', 'Em', 'E7', 'F', 'Fm', 'G', 'G7', 'Am', 'A7', 'Bm', 'B7']
 const SECTION_TYPES = ['Куплет', 'Припев', 'Бридж', 'Вступление', 'Проигрыш', 'Финал']
-const KEYS = ['Не указана', 'C', 'Cm', 'C#', 'D', 'Dm', 'D#', 'Eb', 'E', 'Em', 'F', 'Fm', 'F#', 'G', 'Gm', 'G#', 'A', 'Am', 'Bb', 'B', 'Bm']
+const KEYS = ['Не указана', 'C', 'Cm', 'C#', 'Db', 'D', 'Dm', 'D#', 'Eb', 'E', 'Em', 'F', 'Fm', 'F#', 'G', 'Gm', 'G#', 'A', 'Am', 'Bb', 'B', 'Bm']
 
 function makeId() {
   return globalThis.crypto?.randomUUID?.() ?? `editor-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
@@ -61,6 +64,7 @@ function initialEditor() {
   const firstAppearance = { id: makeId(), sectionId: section.id }
   return {
     videoUrls: [],
+    musicLinks: {},
     title: '',
     artistId: '',
     languageId: '',
@@ -95,7 +99,7 @@ function loadEditor() {
     const composition = Array.isArray(saved.composition)
       ? saved.composition.filter((item) => sectionIds.has(item.sectionId)).map((item) => ({ ...item, id: item.id ?? makeId() }))
       : []
-    return { ...fallback, ...saved, videoUrls: Array.isArray(saved.videoUrls) ? saved.videoUrls.filter((url) => typeof url === 'string') : [], sections, composition }
+    return { ...fallback, ...saved, youtubeUrl: null, videoUrls: getSongVideoUrls(saved), sections, composition }
   } catch {
     return fallback
   }
@@ -242,6 +246,7 @@ export default function Editor() {
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const songId = searchParams.get('songId')
+  const sourceId = searchParams.get('sourceId') ?? ''
   const importId = !songId ? searchParams.get('importId') : null
   const importTrack = searchParams.get('track') ?? '0'
   const loadKey = songId || (importId ? `${importId}:${importTrack}` : null)
@@ -258,12 +263,16 @@ export default function Editor() {
   const [draftSaving, setDraftSaving] = useState(false)
   const [songDeleting, setSongDeleting] = useState(false)
   const savedRecord = useRef(null)
+  const [baselineDocument, setBaselineDocument] = useState(null)
+  const loadedSource = useRef('')
+  const [documentSources, setDocumentSources] = useState([])
   const saving = useRef(false)
   const [draftMessage, setDraftMessage] = useState('')
   const [draftError, setDraftError] = useState('')
-  const [mode, setMode] = useState('visual')
+  const [mode, setMode] = useState(() => editor.coverPending?.relationType ?? editor.creationMode ?? (editor.coverOriginal ? 'cover' : 'visual'))
   const [chordSource, setChordSource] = useState('')
   const chordSourceRef = useRef('')
+  const initialChordSource = useRef('')
   const [sectionMenuOpen, setSectionMenuOpen] = useState(false)
   const [openSectionMenu, setOpenSectionMenu] = useState(null)
   const [chordMenuOpen, setChordMenuOpen] = useState(false)
@@ -289,6 +298,8 @@ export default function Editor() {
   const languageState = usePublic('/api/languages')
   const artists = artistState.data?.items ?? []
   const languages = languageState.data ?? []
+  const versionMode = mode === 'cover' || mode === 'translation'
+  const coverOriginalState = usePublic(versionMode && editor.coverOriginal?.id ? `/api/songs/${encodeURIComponent(editor.coverOriginal.id)}` : null)
   const selectedSequence = editor.composition.find((item) => item.id === editor.selectedSequenceId)
 
   useEffect(() => {
@@ -307,7 +318,7 @@ export default function Editor() {
   }, [editor, songId])
 
   useEffect(() => {
-    if (!session?.canPrepare || loadedSong.current === loadKey) return
+    if (!session?.canPrepare || loadedSong.current === loadKey && loadedSource.current === sourceId) return
     let active = true
     async function loadSong() {
       await Promise.resolve()
@@ -360,16 +371,33 @@ export default function Editor() {
         if (coverPreviewRef.current) URL.revokeObjectURL(coverPreviewRef.current)
         coverPreviewRef.current = attachmentCover ? URL.createObjectURL(attachmentCover) : (song.coverUrl ?? '')
         setCoverPreview(coverPreviewRef.current)
-        const sections = song.document.sections.map((section) => ({
+        let documentSong = song
+        let sources = []
+        const documentMode = song.documentMode ?? (song.isCover || song.isTranslation ? 'original' : 'own')
+        if (songId && documentMode === 'original') {
+          sources = (await getVersionOriginals(song.id)).filter(item => item.type === 'cover' && song.isCover || item.type === 'translation' && song.isTranslation)
+          const source = sources.find(item => item.songId === sourceId) ?? sources[0]
+          if (!source) throw new Error('Оригинал недоступен. Для редактирования наследуемых слов нужен опубликованный источник.')
+          documentSong = await getPublic(`/api/songs/${encodeURIComponent(source.songId)}`)
+          if (!active) return
+          song.sourceTitle = documentSong.title
+          song.sourceSongId = documentSong.id
+        }
+        if (!active) return
+        setDocumentSources(sources)
+        loadedSource.current = sourceId
+        const sections = documentSong.document.sections.map((section) => ({
           id: section.id, name: section.label, collapsed: false,
           lines: section.lines.map((line) => ({ id: line.id, text: line.text,
             chords: line.chords.map((chord) => ({ id: makeId(), name: chord.symbol, position: [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(line.text)].slice(0, chord.position).map((part) => part.segment).join('').length })) })),
         }))
         const restored = { ...initialEditor(), title: song.title, artistId: song.artistId ?? '', artistName: song.artistName ?? '',
+          isCover: song.isCover, isTranslation: song.isTranslation, documentMode, sourceTitle: song.sourceTitle, sourceSongId: song.sourceSongId,
           languageId: song.languageId, key: song.musicalKey ?? 'Не указана', bpm: song.bpm == null ? '' : String(song.bpm),
-          timeSignature: song.timeSignature ?? '4/4', youtubeUrl: song.youtubeUrl, videoUrls: Array.isArray(song.videoUrls) ? song.videoUrls : [],
-          sections, composition: song.document.performanceOrder, activeSectionId: sections[0]?.id,
-          selectedSequenceId: song.document.performanceOrder[0]?.id ?? null, arrangementMode: 'manual' }
+          timeSignature: song.timeSignature ?? '4/4', youtubeUrl: null, videoUrls: getSongVideoUrls(song), musicLinks: song.musicLinks ?? {},
+          sections, composition: documentSong.document.performanceOrder, activeSectionId: sections[0]?.id,
+          selectedSequenceId: documentSong.document.performanceOrder[0]?.id ?? null, arrangementMode: 'manual' }
+        setBaselineDocument(createSongDocument(restored))
         editorRef.current = restored
         setEditor(restored)
         savedRecord.current = songId ? { id: song.id, version: song.version } : null
@@ -383,10 +411,14 @@ export default function Editor() {
     }
     loadSong()
     return () => { active = false }
-  }, [songId, importId, importTrack, loadKey, session?.canPrepare])
+  }, [songId, sourceId, importId, importTrack, loadKey, session?.canPrepare])
 
   async function saveCurrentDraft() {
     if (!session?.csrfToken || !session.canPrepare || saving.current || songDeleting) return
+    if (versionMode) {
+      await saveCurrentCover()
+      return
+    }
     const record = savedRecord.current
     const targetId = record?.id ?? newSongId.current
     const expectedLoad = loadedSong.current
@@ -394,7 +426,7 @@ export default function Editor() {
     setDraftSaving(true)
     setDraftError('')
     try {
-      let current = mode === 'chordpro' ? parseChordPro(chordSourceRef.current, editorRef.current) : editorRef.current
+      let current = mode === 'chordpro' && chordSourceRef.current !== initialChordSource.current ? parseChordPro(chordSourceRef.current, editorRef.current) : editorRef.current
       if (!current.title.trim() || !current.languageId) throw new Error('Укажите название песни и язык.')
       if (songLoading || loadError || (songId && loadedSong.current !== songId)) throw new Error('Сначала загрузите песню для редактирования.')
       if (normalizeVideoUrls(current.videoUrls).some((url) => !isHttpVideoUrl(url))) throw new Error('Исправьте ссылки на видео: укажите корректные HTTP/HTTPS-ссылки.')
@@ -404,8 +436,15 @@ export default function Editor() {
         current = { ...current, artistId }
         commit(value => ({ ...value, artistId }))
       }
-      const saved = await savePublishedSong(targetId, toProposal(current), coverFile, audioFile, session.csrfToken, !record)
+      const proposal = toProposal(current)
+      proposal.documentMode = savedDocumentMode(current.documentMode, baselineDocument, proposal.document)
+      const saved = await savePublishedSong(targetId, proposal, coverFile, audioFile, session.csrfToken, !record)
       if (loadedSong.current !== expectedLoad) return
+      savedRecord.current = { id: saved.id, version: saved.version }
+      setBaselineDocument(proposal.document)
+      const persisted = { ...editorRef.current, documentMode: proposal.documentMode }
+      editorRef.current = persisted
+      setEditor(persisted)
       setCoverFile(null)
       setAudioFile(null)
       const refreshed = await fetch(`/api/songs/${encodeURIComponent(saved.id)}`, { headers: { Accept: 'application/json' } })
@@ -413,13 +452,42 @@ export default function Editor() {
       const savedSong = await refreshed.json()
       if (loadedSong.current !== expectedLoad) return
       setSavedAudio(savedSong.audioUrl ? { url: savedSong.audioUrl, duration: savedSong.audioDurationSeconds } : null)
-      savedRecord.current = { id: saved.id, version: saved.version }
       loadedSong.current = saved.id
       try { window.localStorage.removeItem(STORAGE_KEY) } catch { /* Публикация не зависит от локального хранилища. */ }
-      setSearchParams({ songId: saved.id }, { replace: true })
+      setSearchParams({ songId: saved.id, ...(proposal.documentMode === 'original' && current.sourceSongId ? { sourceId: current.sourceSongId } : {}) }, { replace: true })
       setDraftMessage('Песня опубликована в каталоге')
     } catch (error) { if (loadedSong.current === expectedLoad) setDraftError(error.message) }
     finally { saving.current = false; setDraftSaving(false) }
+  }
+
+  async function saveCurrentCover() {
+    const current = editorRef.current
+    saving.current = true
+    setDraftSaving(true)
+    setDraftError('')
+    try {
+      if (!current.coverPending && (!current.title.trim() || !current.languageId || !current.coverOriginal)) {
+        throw new Error('Укажите название, язык и оригинал версии.')
+      }
+      const id = await saveCover({
+        relationType: mode, pending: current.coverPending, originalId: current.coverOriginal?.id,
+        proposal: toProposal(current), coverFile, audioFile, csrfToken: session.csrfToken,
+        onSaved: checkpoint => {
+          const next = { ...editorRef.current, coverPending: checkpoint }
+          editorRef.current = next
+          setEditor(next)
+          try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)) } catch { /* Повтор в текущей вкладке сохранён в памяти. */ }
+          setCoverFile(null)
+          setAudioFile(null)
+        },
+      })
+      try { window.localStorage.removeItem(STORAGE_KEY) } catch { /* Публикация не зависит от локального хранилища. */ }
+      navigate(`/song/${id}`)
+    } catch (error) {
+      setDraftError(editorRef.current.coverPending
+        ? `Карточка версии сохранена с установленным признаком, но связь с оригиналом не добавлена. ${error.message} Нажмите «Повторить добавление связи».`
+        : error.message)
+    } finally { saving.current = false; setDraftSaving(false) }
   }
 
   async function deleteCurrentSong() {
@@ -715,12 +783,14 @@ export default function Editor() {
   }
 
   function switchMode(nextMode) {
-    if (nextMode === mode) return
+    if (nextMode === mode || draftSaving || editor.coverPending) return
     if (nextMode === 'chordpro') {
       const source = serializeChordPro(editor)
       chordSourceRef.current = source
+      initialChordSource.current = source
       setChordSource(source)
-    } else commit(parseChordPro(chordSourceRef.current || chordSource, editor))
+    } else if (mode === 'chordpro' && chordSourceRef.current !== initialChordSource.current) commit(parseChordPro(chordSourceRef.current || chordSource, editor))
+    if (!songId && !importId) commit(value => ({ ...value, creationMode: nextMode }))
     setMode(nextMode)
   }
 
@@ -757,14 +827,17 @@ export default function Editor() {
 
   function toProposal(value) {
     return {
+      ...songFlags(value),
+      ...(value.documentMode ? { documentMode: value.documentMode } : {}),
       title: value.title.trim(), languageId: value.languageId,
       artistId: value.artistId || null,
       artistName: value.artistId ? null : (value.artistName?.trim() || null),
       musicalKey: value.key && value.key !== 'Не указана' ? value.key : null,
       bpm: value.bpm ? Number(value.bpm) : null,
       timeSignature: value.timeSignature || null,
-      youtubeUrl: value.youtubeUrl || null,
+      youtubeUrl: null,
       videoUrls: normalizeVideoUrls(value.videoUrls),
+      musicLinks: buildMusicLinks(value.musicLinks),
       document: createSongDocument(value),
     }
   }
@@ -795,7 +868,7 @@ export default function Editor() {
             <Trash2 size={16} /> {songDeleting ? 'Удаление…' : 'Удалить песню'}
           </button>}
           <button type="button" className="editor-outline-button editor-save-button" onClick={saveCurrentDraft} disabled={draftSaving || songDeleting}>
-            {draftSaving ? 'Сохранение…' : 'Сохранить'}
+            {draftSaving ? 'Сохранение…' : editor.coverPending ? 'Повторить добавление связи' : 'Сохранить'}
           </button>
         </div>
       </div>
@@ -803,6 +876,16 @@ export default function Editor() {
       {songId && <p><Link to={`/song/${songId}`}>Открыть песню в каталоге</Link></p>}
       {importId && importAudioError && <p role="alert">Аудиофайл из архива не прошёл проверку и не будет прикреплён. Загрузите другой файл или сохраните песню без аудио. <a href={importAudioError} download="Исходное аудио.mp3">Скачать исходный MP3</a></p>}
       {importId && importWarnings.length > 0 && <details><summary>Предупреждения по аккордам ({importWarnings.length})</summary><ul>{importWarnings.map((warning, index) => <li key={index}>{warning.symbol} — проверьте аккорд. Секция: {warning.sectionId}, строка: {warning.lineId}.</li>)}</ul></details>}
+      <div className="editor-mode-switch" role="tablist" aria-label="Режим редактора">
+        <button type="button" role="tab" aria-selected={mode === 'visual'} className={mode === 'visual' ? 'active' : ''} disabled={draftSaving || Boolean(editor.coverPending)} onClick={() => switchMode('visual')}>Визуальный</button>
+        <button type="button" role="tab" aria-selected={mode === 'chordpro'} className={mode === 'chordpro' ? 'active' : ''} disabled={draftSaving || Boolean(editor.coverPending)} onClick={() => switchMode('chordpro')}>ChordPro</button>
+        {!songId && !importId && <>
+          <button type="button" role="tab" aria-selected={mode === 'cover'} className={mode === 'cover' ? 'active' : ''} disabled={draftSaving || Boolean(editor.coverPending)} onClick={() => switchMode('cover')}>Кавер</button>
+          <button type="button" role="tab" aria-selected={mode === 'translation'} className={mode === 'translation' ? 'active' : ''} disabled={draftSaving || Boolean(editor.coverPending)} onClick={() => switchMode('translation')}>Перевод</button>
+        </>}
+      </div>
+      {editor.coverPending && <p role="status">Карточка версии уже сохранена с установленным признаком. Повтор добавит только связь с оригиналом. <Link to={`/song/${editor.coverPending.songId}`}>Открыть сохранённую карточку</Link></p>}
+      <fieldset disabled={draftSaving || Boolean(editor.coverPending)} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
       <section className="editor-metadata" aria-label="Основные сведения о песне">
         <label className="editor-title-field">
           Название песни
@@ -833,9 +916,20 @@ export default function Editor() {
 
 
 
+      <fieldset style={{ border: 0, padding: '12px 0' }}>
+        <legend>Признаки карточки</legend>
+        <label><input type="checkbox" checked={mode === 'cover' || editor.isCover === true} disabled={mode === 'cover' || (Boolean(songId) && typeof editor.isCover !== 'boolean')} onChange={event => commit(value => ({ ...value, isCover: event.target.checked }))} /> Кавер</label>
+        <label><input type="checkbox" checked={mode === 'translation' || editor.isTranslation === true} disabled={mode === 'translation' || (Boolean(songId) && typeof editor.isTranslation !== 'boolean')} onChange={event => commit(value => ({ ...value, isTranslation: event.target.checked }))} /> Перевод</label>
+      </fieldset>
+      {songId && (editor.isCover || editor.isTranslation) && <div role="status">
+        {editor.documentMode === 'original' ? <p>Слова, аккорды и структура загружены из оригинала: <Link to={`/song/${editor.sourceSongId}`}>{editor.sourceTitle}</Link>. После сохранения правок документа кавер будет использовать собственную копию. Сохранение остальных сведений не отключает наследование.</p> : <p>Используется собственный документ этой версии.</p>}
+        <p>Сохранение изменяет только карточку версии (UUID: {songId}). Оригинал не изменяется.</p>
+        {editor.documentMode === 'original' && documentSources.length > 1 && <label>Источник для редактирования <select value={editor.sourceSongId} disabled={draftSaving || savedDocumentMode('original', baselineDocument, createSongDocument(editor)) === 'own'} onChange={event => { const params = new URLSearchParams(searchParams); params.set('sourceId', event.target.value); setSearchParams(params, { replace: true }) }}>{documentSources.filter((item, index, list) => list.findIndex(other => other.songId === item.songId) === index).map(item => <option key={item.songId} value={item.songId}>{item.title}</option>)}</select></label>}
+      </div>}
+
       <div className="editor-form editor-workbench">
         <section className="editor-main editor-workspace" aria-label="Текст и структура песни">
-          <div className="editor-toolbar">
+          {!versionMode && <div className="editor-toolbar">
             <div className="editor-toolbar-group">
               <div className="editor-menu-anchor">
                 <button className="editor-outline-button" type="button" onClick={() => setSectionMenuOpen((open) => !open)} aria-expanded={sectionMenuOpen}>
@@ -866,14 +960,24 @@ export default function Editor() {
               <button className="editor-icon-button" type="button" onClick={undo} disabled={!historyAvailability.undo} aria-label="Отменить действие" title="Отменить (Ctrl/Cmd+Z)"><Undo2 size={20} /></button>
               <button className="editor-icon-button" type="button" onClick={redo} disabled={!historyAvailability.redo} aria-label="Повторить действие" title="Повторить (Ctrl/Cmd+Y)"><Redo2 size={20} /></button>
             </div>
-            <div className="editor-mode-switch" role="tablist" aria-label="Режим редактора">
-              <button type="button" role="tab" aria-selected={mode === 'visual'} className={mode === 'visual' ? 'active' : ''} onClick={() => switchMode('visual')}>Визуальный</button>
-              <button type="button" role="tab" aria-selected={mode === 'chordpro'} className={mode === 'chordpro' ? 'active' : ''} onClick={() => switchMode('chordpro')}>ChordPro</button>
-            </div>
-          </div>
+
+          </div>}
 
           {importError && <p className="editor-import-error" role="alert">{importError}</p>}
-          {mode === 'chordpro' ? (
+          {versionMode ? (
+            <section aria-label="Оригинал версии">
+              <h2>Оригинал песни</h2>
+              <OriginalSearch selected={editor.coverOriginal} onSelect={song => commit(value => ({ ...value, coverOriginal: song }))} busy={draftSaving || Boolean(editor.coverPending)} />
+              <p>Слова, аккорды и структура будут загружаться из оригинала при каждом открытии карточки версии.</p>
+              <ApiState state={coverOriginalState} />
+              {coverOriginalState.data && <div aria-label="Предпросмотр оригинала">
+                {coverOriginalState.data.document.performanceOrder.map(appearance => {
+                  const section = coverOriginalState.data.document.sections.find(item => item.id === appearance.sectionId)
+                  return <section key={appearance.id}><h3>{section.label}</h3>{section.lines.map(line => <pre key={line.id} style={{ whiteSpace: 'pre-wrap' }}>{line.chords.map(chord => chord.symbol).join(' ')}{line.chords.length ? '\n' : ''}{line.text}</pre>)}</section>
+                })}
+              </div>}
+            </section>
+          ) : mode === 'chordpro' ? (
             <label className="chordpro-editor-label">
               ChordPro
               <textarea className="chordpro-editor" value={chordSource} onChange={(event) => { chordSourceRef.current = event.target.value; setChordSource(event.target.value) }} spellCheck="false" />
@@ -918,7 +1022,7 @@ export default function Editor() {
                       <div className="editor-section-content">
                         {section.lines.map((line) => (
                           <div className="editor-lyric-row" key={line.id}>
-                            <div className="editor-chord-row" aria-label={line.chords.length ? `Аккорды: ${line.chords.map((chord) => chord.name).join(', ')}` : undefined}>
+                            <div className={`editor-chord-row${line.text.trim() ? '' : ' editor-chord-row-instrumental'}`} aria-label={line.chords.length ? `Аккорды: ${line.chords.map((chord) => chord.name).join(', ')}` : undefined}>
                               {line.chords.map((chord) => (
                                 <span className={`editor-chord-chip${chordDrag?.chordId === chord.id ? ' chord-dragging' : ''}`} key={chord.id}
                                   onPointerDown={(event) => startChordDrag(event, section.id, line, chord)}
@@ -1007,7 +1111,23 @@ export default function Editor() {
         </section>
 
         <aside className="editor-settings editor-side-panel">
-          <section className="music-settings" aria-labelledby="music-settings-title">
+          <details className="editor-accordion" open>
+            <summary>Музыкальные сервисы</summary>
+            <div className="editor-accordion-content editor-video-links">
+              {MUSIC_SERVICES.map(service => {
+                const url = editor.musicLinks?.[service.key] ?? ''
+                const invalid = Boolean(url.trim()) && !isMusicLink(service.key, url)
+                return <label key={service.key} htmlFor={`music-link-${service.key}`}>
+                  {service.label}
+                  <input id={`music-link-${service.key}`} type="url" value={url} placeholder="Прямая HTTPS-ссылка на трек" aria-invalid={invalid} aria-describedby={invalid ? `music-link-error-${service.key}` : undefined}
+                    onChange={event => commit(value => ({ ...value, musicLinks: { ...value.musicLinks, [service.key]: event.target.value } }))} />
+                  {invalid && <span id={`music-link-error-${service.key}`} className="editor-import-error" role="alert">Укажите HTTPS-ссылку на {service.label}.</span>}
+                </label>
+              })}
+              <p>Пустое поле убирает кнопку сервиса. Ссылка YouTube берётся из раздела «Видео».</p>
+            </div>
+          </details>
+          {!versionMode && <section className="music-settings" aria-labelledby="music-settings-title">
             <h2 id="music-settings-title">Музыкальные параметры</h2>
             <label>
               Тональность
@@ -1025,7 +1145,7 @@ export default function Editor() {
                 {['2/4', '3/4', '4/4', '5/4', '6/8', '7/8', '12/8'].map((meter) => <option key={meter}>{meter}</option>)}
               </select>
             </label>
-          </section>
+          </section>}
 
           <details className="editor-accordion" open>
             <summary>Обложка</summary>
@@ -1049,6 +1169,7 @@ export default function Editor() {
             </div>
           </details>
 
+          {!versionMode && <>
           <details className="editor-accordion">
             <summary>Авторы и участники</summary>
             <div className="editor-accordion-content editor-people-list">
@@ -1105,9 +1226,11 @@ export default function Editor() {
             </div>
           </details>
 
-          <p className="editor-storage-note">Текст и музыкальные параметры сохраняются на сервере кнопкой «Сохранить». Медиафайлы пока остаются только в этой вкладке.</p>
+          </>}
+          <p className="editor-storage-note">{versionMode ? 'Сведения, аудио и обложка версии сохраняются кнопкой «Сохранить». Слова и аккорды загружаются из оригинала.' : 'Текст и музыкальные параметры сохраняются на сервере кнопкой «Сохранить». Медиафайлы пока остаются только в этой вкладке.'}</p>
         </aside>
       </div>
+      </fieldset>
       <span className="editor-sr-only" aria-live="polite">{selectedSection ? `Выбрана секция ${selectedSection.name}` : ''}</span>
       <span className="editor-sr-only" aria-live="polite">{artistName ? `Исполнитель: ${artistName}` : ''}</span>
     </main>

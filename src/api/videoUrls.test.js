@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import * as drafts from './drafts.js'
 import { isHttpVideoUrl, normalizeVideoUrls, savePublishedSong } from './drafts.js'
 
 test('Нормализация сохраняет порядок, удаляет пустые строки и допускает очистку массива', () => {
@@ -26,7 +27,7 @@ test('POST и PUT передают массив внутри song, сохран�
           assert.equal(options.headers['Content-Type'], undefined)
           const song = JSON.parse(await options.body.get('song').text())
           assert.deepEqual(song.videoUrls, videoUrls)
-          assert.equal(song.youtubeUrl, 'https://youtube.com/watch?v=old')
+          assert.equal(song.youtubeUrl, null)
           assert.equal(options.body.has('videoUrls'), false)
           assert.equal(await options.body.get('cover').text(), 'cover')
           assert.equal(await options.body.get('audio').text(), 'audio')
@@ -36,4 +37,13 @@ test('POST и PUT передают массив внутри song, сохран�
       }
     }
   } finally { globalThis.fetch = originalFetch }
+})
+
+test('Редактор показывает старую ссылку вместе с остальными видео без повторов', () => {
+  const old = 'https://youtube.com/watch?v=old'
+  const other = 'https://vk.com/video-1_2'
+  assert.deepEqual(drafts.getSongVideoUrls({ youtubeUrl: old }), [old])
+  assert.deepEqual(drafts.getSongVideoUrls({ videoUrls: [other], youtubeUrl: old }), [other, old])
+  assert.deepEqual(drafts.getSongVideoUrls({ videoUrls: [old], youtubeUrl: ` ${old} ` }), [old])
+  assert.deepEqual(drafts.getSongVideoUrls({ videoUrls: [], youtubeUrl: null }), [])
 })

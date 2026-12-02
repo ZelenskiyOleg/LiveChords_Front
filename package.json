@@ -11,6 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@paper-design/shaders-react": "^0.0.84",
     "@tailwindcss/vite": "^4.3.5",
     "lucide-react": "^1.83.0",
     "react": "^19.3.1",
