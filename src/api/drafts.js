@@ -29,6 +29,7 @@ function errorMessage(code, status, fallback) {
     empty_performance: 'Добавьте текст или аккорды и включите секцию в структуру композиции.',
     invalid_song_metadata: 'Укажите название, язык и положительный темп, если он задан.',
     artist_id_required: 'Выберите исполнителя из каталога.',
+    ambiguous_artist: 'Найдено несколько исполнителей с таким именем. Выберите нужного в списке.',
     audio_too_large: 'Аудиофайл превышает ограничение 50 МиБ.',
     invalid_audio: 'Не удалось обработать аудио. Загрузите MP3, WAV (PCM) или OGG (Vorbis).',
     duplicate_audio: 'Такая аудиозапись уже загружена.',
@@ -36,7 +37,7 @@ function errorMessage(code, status, fallback) {
   return messages[code] ?? `${fallback} (HTTP ${status}).`
 }
 
-async function request(path, { method = 'GET', csrfToken, body, fallback = 'Не удалось сохранить песню' } = {}) {
+async function request(path, { method = 'GET', csrfToken, body, fallback = 'Не удалось сохранить песню', importArchive = false, previewArchive = false } = {}) {
   let response
   try {
     response = await fetch(path, {
@@ -44,24 +45,71 @@ async function request(path, { method = 'GET', csrfToken, body, fallback = 'Не
       credentials: 'same-origin',
       headers: {
         Accept: 'application/json',
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
         ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
       },
-      ...(body ? { body: JSON.stringify(body) } : {}),
+      ...(body ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {}),
     })
   } catch {
+    if (importArchive) throw new Error('Связь с сервером прервалась. Сервер мог продолжить обработку и сохранить песни. Проверьте каталог; повтор идентичного исходного ZIP использует журнал импорта.')
     throw new Error('Не удалось связаться с сервером. Проверьте подключение и повторите попытку.')
   }
   if (!response.ok) {
     let problem
     try { problem = await response.json() } catch { problem = null }
-    const error = new Error(errorMessage(problem?.code, response.status, fallback))
+    const importMessages = {
+      400: 'Некорректный запрос импорта.',
+      401: 'Для импорта требуется авторизация.',
+      403: 'Недостаточно прав для импорта песен.',
+      413: 'Размер загрузки превышает 50 МиБ.',
+      422: 'Архив или данные не прошли проверку.',
+      500: 'Серверная ошибка импорта. Часть песен могла сохраниться; проверьте каталог.',
+      503: 'Сервис импорта временно недоступен. Проверьте каталог перед повтором.',
+    }
+    const message = previewArchive && problem?.status === 'import_in_progress'
+      ? 'Другой архив ещё обрабатывается. Дождитесь завершения и повторите действие.'
+      : importArchive
+      ? response.status === 409 && (problem?.status === 'import_in_progress' || problem?.code === 'import_in_progress')
+        ? 'Другой импорт ещё выполняется. Дождитесь его завершения.'
+        : importMessages[response.status] ?? errorMessage(problem?.code, response.status, fallback)
+      : errorMessage(problem?.code, response.status, fallback)
+    const error = new Error(message)
     error.code = problem?.code
     error.status = response.status
+    error.problemStatus = problem?.status
     throw error
   }
   if (response.status === 204) return null
-  try { return await response.json() } catch { throw new Error('Сервер вернул некорректный ответ.') }
+  try { return await response.json() } catch { throw new Error(importArchive ? 'Не удалось прочитать отчёт. Сервер мог сохранить песни; проверьте каталог перед повтором.' : 'Сервер вернул некорректный ответ.') }
+}
+
+export function validateImportArchive(file) {
+  if (!file) return 'Выберите ZIP-файл.'
+  if (!/\.zip$/i.test(file.name)) return 'Выберите файл с расширением ZIP.'
+  if (file.size > 50 * 1024 ** 2) return 'Размер ZIP не должен превышать 50 МиБ.'
+  return ''
+}
+
+export async function importSongs(file, csrfToken) {
+  const validation = validateImportArchive(file)
+  if (validation) throw new Error(validation)
+  if (!csrfToken) throw new Error('Для импорта требуется действующая сессия с CSRF-токеном.')
+  const body = new FormData()
+  body.append('archive', file)
+  const result = await request('/api/moderation/imports', { method: 'POST', csrfToken, body, importArchive: true, fallback: 'Не удалось импортировать песни' })
+  if (!result || !['completed', 'partial', 'failed', 'requires_review'].includes(result.status) || typeof result.importId !== 'string' || !Number.isInteger(result.total) || !Array.isArray(result.songs) || !Array.isArray(result.warnings) || !Array.isArray(result.errors)) {
+    throw new Error('Сервер вернул некорректный отчёт импорта. Песни могли сохраниться; проверьте каталог.')
+  }
+  return result
+}
+
+export function createImportSubmission(send = importSongs) {
+  let sending = false
+  return async (...args) => {
+    if (sending) throw new Error('Импорт уже выполняется.')
+    sending = true
+    try { return await send(...args) } finally { sending = false }
+  }
 }
 
 /** @param {SongVideoFields & Record<string, unknown>} proposal */
@@ -97,3 +145,35 @@ export async function savePublishedSong(id, proposal, coverFile, audioFile, csrf
 export const deletePublishedSong = (id, csrfToken) => request(`/api/moderation/songs/${encodeURIComponent(id)}`, {
   method: 'DELETE', csrfToken, fallback: 'Не удалось удалить песню',
 })
+
+function checkImportPreview(result) {
+  if (!result?.report || !/^[a-f0-9]{64}$/.test(result.report.importId) || !Array.isArray(result.tracks) || !result.tracks.length || !Array.isArray(result.report.warnings) || result.tracks.some(track => !Number.isInteger(track.index) || !track.song?.document?.sections || !track.song.languageId)) {
+    throw new Error('Сервер вернул некорректные данные для редактора.')
+  }
+  return result
+}
+
+export async function previewImport(file, csrfToken) {
+  const validation = validateImportArchive(file)
+  if (validation) throw new Error(validation)
+  if (!csrfToken) throw new Error('Для подготовки архива требуется действующая сессия.')
+  const body = new FormData()
+  body.append('archive', file)
+  return checkImportPreview(await request('/api/moderation/import-previews', { method: 'POST', csrfToken, body, previewArchive: true, fallback: 'Не удалось подготовить архив' }))
+}
+
+export async function loadImportPreview(importId) {
+  if (!/^[a-f0-9]{64}$/.test(importId)) throw new Error('Некорректный идентификатор импорта.')
+  return checkImportPreview(await request(`/api/moderation/import-previews/${importId}`, { previewArchive: true, fallback: 'Не удалось загрузить данные архива' }))
+}
+
+export async function loadImportAttachment(url, name) {
+  if (!url?.startsWith('/api/moderation/import-previews/')) throw new Error('Некорректная ссылка на вложение архива.')
+  const response = await fetch(url, { credentials: 'same-origin' })
+  if (!response.ok) throw new Error(`Не удалось загрузить вложение архива (HTTP ${response.status}). Повторите открытие редактора.`)
+  return new File([await response.blob()], name, { type: response.headers.get('Content-Type') || 'application/octet-stream' })
+}
+
+export async function resolveImportArtist(name, csrfToken) {
+  return request('/api/moderation/import-previews/artist', { method: 'POST', csrfToken, body: { name }, previewArchive: true, fallback: 'Не удалось определить исполнителя' })
+}

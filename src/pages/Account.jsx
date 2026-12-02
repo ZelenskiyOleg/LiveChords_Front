@@ -1,11 +1,14 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { Link } from 'react-router-dom'
 import useAuth from '../api/useAuth.js'
+import SongImportForm from '../components/SongImportForm.jsx'
 
 const tabs = ['Профиль', 'История просмотров', 'Мои заявки', 'Настройки аккаунта']
 
 export default function Account() {
   const [tab, setTab] = useState('Профиль')
+  const importFileRef = useRef(null)
   const { session, loading, error, login, logout, refresh } = useAuth()
   const accountName = session?.displayName || session?.email || 'Пользователь Live Account'
 
@@ -20,15 +23,21 @@ export default function Account() {
 
       <div className="workspace-layout">
         <nav className="account-sidebar" aria-label="Разделы аккаунта">
-          {tabs.map((item) => (
-            <button key={item} className={tab === item ? 'active' : ''} onClick={() => setTab(item)}>
+          {[...tabs, ...(session?.canPrepare ? ['Импорт песен'] : [])].map((item) => (
+            <button key={item} className={tab === item ? 'active' : ''} onClick={() => {
+              if (item === 'Импорт песен') {
+                flushSync(() => setTab(item))
+                importFileRef.current?.click()
+              } else setTab(item)
+            }}>
               {item}
             </button>
           ))}
         </nav>
 
         <section className="workspace-content">
-          <h2>{tab}</h2>
+          {tab !== 'Импорт песен' && <h2>{tab}</h2>}
+          {session?.canPrepare && <div hidden={tab !== 'Импорт песен'}><SongImportForm session={session} fileInputRef={importFileRef} /></div>}
 
           {tab === 'Профиль' && (
             <div className="profile-panel">

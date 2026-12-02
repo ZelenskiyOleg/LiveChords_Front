@@ -21,7 +21,7 @@ import { catalogPath } from '../api/public.js'
 import ApiState from '../components/ApiState.jsx'
 import useAuth from '../api/useAuth.js'
 import { beginAdminStepUp } from '../api/auth.js'
-import { deletePublishedSong, isHttpVideoUrl, normalizeVideoUrls, savePublishedSong } from '../api/drafts.js'
+import { resolveImportArtist, loadImportPreview, loadImportAttachment, deletePublishedSong, isHttpVideoUrl, normalizeVideoUrls, savePublishedSong } from '../api/drafts.js'
 
 const STORAGE_KEY = 'livechords.editor.mvp.new.v1'
 const CHORDS = ['C', 'Cm', 'C7', 'Cmaj7', 'D', 'Dm', 'D7', 'E', 'Em', 'E7', 'F', 'Fm', 'G', 'G7', 'Am', 'A7', 'Bm', 'B7']
@@ -242,7 +242,12 @@ export default function Editor() {
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const songId = searchParams.get('songId')
-  const [songLoading, setSongLoading] = useState(Boolean(songId))
+  const importId = !songId ? searchParams.get('importId') : null
+  const importTrack = searchParams.get('track') ?? '0'
+  const loadKey = songId || (importId ? `${importId}:${importTrack}` : null)
+  const [importWarnings, setImportWarnings] = useState([])
+  const [importAudioError, setImportAudioError] = useState(null)
+  const [songLoading, setSongLoading] = useState(Boolean(loadKey))
   const [loadError, setLoadError] = useState('')
   const loadedSong = useRef(null)
   const newSongId = useRef(makeId())
@@ -302,13 +307,13 @@ export default function Editor() {
   }, [editor, songId])
 
   useEffect(() => {
-    if (!session?.canPrepare || loadedSong.current === songId) return
+    if (!session?.canPrepare || loadedSong.current === loadKey) return
     let active = true
     async function loadSong() {
       await Promise.resolve()
       if (!active) return
       setLoadError('')
-      if (!songId) {
+      if (!songId && !importId) {
         savedRecord.current = null
         setAudioFile(null)
         setSavedAudio(null)
@@ -324,67 +329,96 @@ export default function Editor() {
         setDraftMessage('')
         return
       }
+      loadedSong.current = undefined
       setSongLoading(true)
       try {
-        const response = await fetch(`/api/songs/${encodeURIComponent(songId)}`, { headers: { Accept: 'application/json' } })
-        if (!response.ok) throw new Error(`Не удалось загрузить песню (HTTP ${response.status}).`)
-        const song = await response.json()
+        let song
+        let attachmentCover = null
+        let attachmentAudio = null
+        if (importId) {
+          const preview = await loadImportPreview(importId)
+          const track = preview.tracks.find(item => String(item.index) === importTrack)
+          if (!track) throw new Error('Песня не найдена в подготовленном архиве.')
+          song = track.song
+          const files = await Promise.all([
+            track.coverUrl ? loadImportAttachment(track.coverUrl, 'Обложка.jpg') : null,
+            track.audioUrl && !track.audioError ? loadImportAttachment(track.audioUrl, 'Аудио.mp3') : null,
+          ])
+          ;[attachmentCover, attachmentAudio] = files
+          if (!active) return
+          setImportWarnings(preview.report.warnings.filter(item => item.songTitle === song.title))
+          setImportAudioError(track.audioError ? track.audioUrl : null)
+        } else {
+          const response = await fetch(`/api/songs/${encodeURIComponent(songId)}`, { headers: { Accept: 'application/json' } })
+          if (!response.ok) throw new Error(`Не удалось загрузить песню (HTTP ${response.status}).`)
+          song = await response.json()
+        }
         if (!active) return
-        setCoverFile(null)
-        setAudioFile(null)
+        setCoverFile(attachmentCover)
+        setAudioFile(attachmentAudio)
         setSavedAudio(song.audioUrl ? { url: song.audioUrl, duration: song.audioDurationSeconds } : null)
         if (coverPreviewRef.current) URL.revokeObjectURL(coverPreviewRef.current)
-        coverPreviewRef.current = song.coverUrl ?? ''
-        setCoverPreview(song.coverUrl ?? '')
+        coverPreviewRef.current = attachmentCover ? URL.createObjectURL(attachmentCover) : (song.coverUrl ?? '')
+        setCoverPreview(coverPreviewRef.current)
         const sections = song.document.sections.map((section) => ({
           id: section.id, name: section.label, collapsed: false,
           lines: section.lines.map((line) => ({ id: line.id, text: line.text,
             chords: line.chords.map((chord) => ({ id: makeId(), name: chord.symbol, position: [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(line.text)].slice(0, chord.position).map((part) => part.segment).join('').length })) })),
         }))
-        const restored = { ...initialEditor(), title: song.title, artistId: song.artistId ?? '',
+        const restored = { ...initialEditor(), title: song.title, artistId: song.artistId ?? '', artistName: song.artistName ?? '',
           languageId: song.languageId, key: song.musicalKey ?? 'Не указана', bpm: song.bpm == null ? '' : String(song.bpm),
           timeSignature: song.timeSignature ?? '4/4', youtubeUrl: song.youtubeUrl, videoUrls: Array.isArray(song.videoUrls) ? song.videoUrls : [],
           sections, composition: song.document.performanceOrder, activeSectionId: sections[0]?.id,
           selectedSequenceId: song.document.performanceOrder[0]?.id ?? null, arrangementMode: 'manual' }
         editorRef.current = restored
         setEditor(restored)
-        savedRecord.current = { id: song.id, version: song.version }
-        loadedSong.current = song.id
+        savedRecord.current = songId ? { id: song.id, version: song.version } : null
+        loadedSong.current = loadKey
         undoStack.current = []; redoStack.current = []
         setHistoryAvailability({ undo: false, redo: false })
         setMode('visual')
-        setDraftError(''); setDraftMessage('')
+        setDraftError(''); setDraftMessage(importId ? 'Данные из архива загружены. Проверьте их и нажмите «Сохранить» для публикации.' : '')
       } catch (error) { if (active) setLoadError(error.message) }
       finally { if (active) setSongLoading(false) }
     }
     loadSong()
     return () => { active = false }
-  }, [songId, session?.canPrepare])
+  }, [songId, importId, importTrack, loadKey, session?.canPrepare])
 
   async function saveCurrentDraft() {
     if (!session?.csrfToken || !session.canPrepare || saving.current || songDeleting) return
+    const record = savedRecord.current
+    const targetId = record?.id ?? newSongId.current
+    const expectedLoad = loadedSong.current
     saving.current = true
     setDraftSaving(true)
     setDraftError('')
     try {
-      const current = mode === 'chordpro' ? parseChordPro(chordSourceRef.current, editorRef.current) : editorRef.current
+      let current = mode === 'chordpro' ? parseChordPro(chordSourceRef.current, editorRef.current) : editorRef.current
       if (!current.title.trim() || !current.languageId) throw new Error('Укажите название песни и язык.')
       if (songLoading || loadError || (songId && loadedSong.current !== songId)) throw new Error('Сначала загрузите песню для редактирования.')
       if (normalizeVideoUrls(current.videoUrls).some((url) => !isHttpVideoUrl(url))) throw new Error('Исправьте ссылки на видео: укажите корректные HTTP/HTTPS-ссылки.')
-      const record = savedRecord.current
-      const saved = await savePublishedSong(record?.id ?? newSongId.current, toProposal(current), coverFile, audioFile, session.csrfToken, !record)
+      if (importId && !current.artistId && current.artistName?.trim()) {
+        const artistId = await resolveImportArtist(current.artistName.trim(), session.csrfToken)
+        if (loadedSong.current !== expectedLoad) return
+        current = { ...current, artistId }
+        commit(value => ({ ...value, artistId }))
+      }
+      const saved = await savePublishedSong(targetId, toProposal(current), coverFile, audioFile, session.csrfToken, !record)
+      if (loadedSong.current !== expectedLoad) return
       setCoverFile(null)
       setAudioFile(null)
       const refreshed = await fetch(`/api/songs/${encodeURIComponent(saved.id)}`, { headers: { Accept: 'application/json' } })
       if (!refreshed.ok) throw new Error(`Песня сохранена, но не удалось обновить карточку (HTTP ${refreshed.status}).`)
       const savedSong = await refreshed.json()
+      if (loadedSong.current !== expectedLoad) return
       setSavedAudio(savedSong.audioUrl ? { url: savedSong.audioUrl, duration: savedSong.audioDurationSeconds } : null)
       savedRecord.current = { id: saved.id, version: saved.version }
       loadedSong.current = saved.id
       try { window.localStorage.removeItem(STORAGE_KEY) } catch { /* Публикация не зависит от локального хранилища. */ }
       setSearchParams({ songId: saved.id }, { replace: true })
       setDraftMessage('Песня опубликована в каталоге')
-    } catch (error) { setDraftError(error.message) }
+    } catch (error) { if (loadedSong.current === expectedLoad) setDraftError(error.message) }
     finally { saving.current = false; setDraftSaving(false) }
   }
 
@@ -767,6 +801,8 @@ export default function Editor() {
       </div>
 
       {songId && <p><Link to={`/song/${songId}`}>Открыть песню в каталоге</Link></p>}
+      {importId && importAudioError && <p role="alert">Аудиофайл из архива не прошёл проверку и не будет прикреплён. Загрузите другой файл или сохраните песню без аудио. <a href={importAudioError} download="Исходное аудио.mp3">Скачать исходный MP3</a></p>}
+      {importId && importWarnings.length > 0 && <details><summary>Предупреждения по аккордам ({importWarnings.length})</summary><ul>{importWarnings.map((warning, index) => <li key={index}>{warning.symbol} — проверьте аккорд. Секция: {warning.sectionId}, строка: {warning.lineId}.</li>)}</ul></details>}
       <section className="editor-metadata" aria-label="Основные сведения о песне">
         <label className="editor-title-field">
           Название песни
@@ -775,10 +811,15 @@ export default function Editor() {
         <label>
           Исполнитель
           <select value={editor.artistId} onChange={(event) => commit((value) => ({ ...value, artistId: event.target.value }))}>
-            <option value="">Выберите исполнителя</option>
+            <option value="">{editor.artistName && !editor.artistId ? `${editor.artistName} — из архива, проверьте перед сохранением` : 'Выберите исполнителя'}</option>
+            {editor.artistId && editor.artistName && !artists.some(artist => artist.id === editor.artistId) && <option value={editor.artistId}>{editor.artistName}</option>}
             {artists.map((artist) => <option key={artist.id} value={artist.id}>{artist.name}</option>)}
           </select>
         </label>
+        {importId && !editor.artistId && <label>
+          Имя исполнителя из архива
+          <input value={editor.artistName ?? ''} maxLength={200} onChange={event => commit(value => ({ ...value, artistName: event.target.value }))} placeholder="Можно выбрать исполнителя в списке выше" />
+        </label>}
         <label>
           Язык песни
           <select value={editor.languageId} onChange={(event) => commit((value) => ({ ...value, languageId: event.target.value }))}>
