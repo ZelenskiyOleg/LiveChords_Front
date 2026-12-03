@@ -1,11 +1,11 @@
-import { Link } from 'react-router-dom'
+import { Card, Link } from '@heroui/react'
 import ArtistPhoto from './ArtistPhoto.jsx'
 
 export function SectionHeading({ title, to = '/musics', linkLabel = 'Все' }) {
   return (
     <div className="section-heading">
       <h2>{title}</h2>
-      <Link to={to}>
+      <Link href={to}>
         {linkLabel} <ArrowRight />
       </Link>
     </div>
@@ -52,13 +52,21 @@ export function PlayIcon({ size = 14, filled = false }) {
 }
 
 export function SongCard({ song }) {
-  return <Link className="song-card" to={`/song/${song.id}`}><div className="cover-wrap" aria-hidden="true">{song.coverUrl && <img src={song.coverUrl} alt="" loading="lazy" />}<span className="cover-play"><PlayIcon size={18} /></span></div><b>{song.title}</b><small>{song.artistName ?? "Исполнитель не указан"}</small></Link>
+  return <Link className="song-card" href={`/song/${song.id}`}><div className="cover-wrap" aria-hidden="true">{song.coverUrl && <img src={song.coverUrl} alt="" loading="lazy" />}<span className="cover-play"><PlayIcon size={18} /></span></div><b>{song.title}</b><small>{song.artistName ?? "Исполнитель не указан"}</small></Link>
 }
 
 export function SongRow({ song, compact = false }) {
-  return <Link className={`song-row${compact ? " song-row-compact" : ""}`} to={`/song/${song.id}`}>{song.coverUrl && <img className="song-thumb" src={song.coverUrl} alt="" loading="lazy" />}<span className="song-row-text"><b>{song.title}</b><small>{song.artistName ?? "Исполнитель не указан"}</small></span><span className="song-row-trailing"><small>{song.musicalKey ?? "—"}</small><PlayIcon /></span></Link>
+  return <Link className={`song-row${compact ? " song-row-compact" : ""}`} href={`/song/${song.id}`}>{song.coverUrl && <img className="song-thumb" src={song.coverUrl} alt="" loading="lazy" />}<span className="song-row-text"><b>{song.title}</b><small>{song.artistName ?? "Исполнитель не указан"}</small></span><span className="song-row-trailing"><small>{song.musicalKey ?? "—"}</small><PlayIcon /></span></Link>
 }
 
 export function ArtistCard({ artist }) {
-  return <Link className="artist-card" to={`/artist/${artist.id}`}><ArtistPhoto src={artist.mainPhotoUrls?.[0]} className="artist-list-photo" /><span className="artist-card-text"><b>{artist.name}</b><small>{artist.songCount ?? 0} песен</small></span></Link>
+  const path = `/artist/${artist.id}`
+  const content = <>
+    <ArtistPhoto src={artist.mainPhotoUrls?.[0]} className="artist-list-photo" />
+    <span className="artist-card-text"><b>{artist.name}</b><small>{artist.songCount ?? 0} песен</small></span>
+  </>
+
+  return <Card shadow="none" className="home-artist-tile">
+    <Link className="artist-card" href={path}>{content}</Link>
+  </Card>
 }

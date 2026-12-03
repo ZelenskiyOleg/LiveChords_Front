@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Button, Link } from '@heroui/react'
 import { ArrowRight } from './library.jsx'
 import { beginLogin } from '../api/auth.js'
 
@@ -13,13 +13,13 @@ export function LoginForm() {
       </p>
 
       <div className="login-actions">
-        <button className="btn-block" type="button" onClick={() => beginLogin('/')}>
+        <Button data-ui-plain className="btn-block" type="button" onClick={() => beginLogin('/')}>
           Войти через Live ID
-        </button>
+        </Button>
       </div>
 
       <div className="side-links">
-        <Link to="/account">Мой аккаунт</Link>
+        <Link href="/account">Мой аккаунт</Link>
       </div>
     </section>
   )
@@ -34,7 +34,7 @@ export function ArtistsCountList({ artists }) {
 
       <div className="count-list">
         {artists.map((artist) => (
-          <Link key={artist.id} to={`/artist/${artist.id}`}>
+          <Link key={artist.id} href={`/artist/${artist.id}`}>
             <span className="count-name">{artist.name}</span>
             <span className="count-badge">{artist.songCount}</span>
           </Link>
@@ -42,7 +42,7 @@ export function ArtistsCountList({ artists }) {
       </div>
 
       <div className="side-links">
-        <Link to="/artists">
+        <Link href="/artists">
           Все исполнители <ArrowRight />
         </Link>
       </div>

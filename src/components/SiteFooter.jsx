@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link } from '@heroui/react'
 
 const links = [
   { to: '/', label: 'Главная' },
@@ -15,14 +15,14 @@ export default function SiteFooter() {
   return (
     <footer className="site-footer">
       <div className="footer-inner">
-        <Link className="brand" to="/">
+        <Link className="brand" href="/">
           <span>Live</span>
           <b>Chords</b>
         </Link>
         <p>Песни, тексты и аккорды для музыкантов.</p>
         <nav>
           {links.map((link) => (
-            <Link key={link.to} to={link.to}>
+            <Link key={link.to} href={link.to}>
               {link.label}
             </Link>
           ))}

@@ -236,7 +236,7 @@
   border-radius: 8px;
 }
 
-.editor-mode-switch button {
+.editor-mode-switch [role="tab"] {
   min-height: 38px;
   padding: 7px 13px;
   color: var(--muted-ink);
@@ -246,7 +246,7 @@
   font-size: 15px;
 }
 
-.editor-mode-switch button.active {
+.editor-mode-switch [role="tab"][aria-selected="true"] {
   color: var(--sage);
   background: var(--sage-light);
   font-weight: 600;
@@ -581,7 +581,7 @@
   padding: 0;
 }
 
-.editor-accordion summary {
+.editor-accordion-trigger {
   min-height: 46px;
   padding: 13px;
   cursor: pointer;
@@ -785,7 +785,7 @@
     margin-left: 0;
   }
 
-  .editor-mode-switch button {
+  .editor-mode-switch [role="tab"] {
     flex: 1;
   }
 
@@ -895,3 +895,8 @@
 .editor-accordion-content.editor-video-links{display:flex;flex-direction:column;gap:14px}
 .editor-video-links label{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:600}
 .editor-video-links input{min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+
+/* Метаданные используют существующие поля и кнопки редактора. */
+.editor-accordion-body { padding: 0; }
+
+.chord-menu { max-width: min(460px, 85vw); }

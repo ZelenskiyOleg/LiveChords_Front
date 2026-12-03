@@ -1,3 +1,4 @@
+import { Slider } from '@heroui/react'
 /*
 Адаптировано из https://github.com/elevenlabs/ui/blob/main/apps/www/registry/elevenlabs-ui/ui/waveform.tsx
 MIT License
@@ -96,7 +97,10 @@ export default function AudioScrubber({ src, currentTime = 0, duration = 0, onSe
   return (
     <div className="audio-scrubber">
       <canvas ref={canvasRef} aria-hidden="true" />
-      <input type="range" min="0" max={duration || 0} step="0.1" value={progress * duration} disabled={!duration} aria-label="Позиция воспроизведения" aria-valuetext={`${Math.floor(currentTime)} из ${Math.floor(duration)} секунд`} onChange={event => onSeek(Number(event.target.value))} />
+      <Slider className="audio-scrubber-slider" minValue={0} maxValue={duration || 1} step={0.1}
+        value={progress * duration} isDisabled={!duration} label="Позиция воспроизведения" classNames={{ labelWrapper: "sr-only" }}
+        getValueLabel={value => `${Math.floor(value)} из ${Math.floor(duration)} секунд`}
+        onChange={value => onSeek(value)} />
     </div>
   )
 }

@@ -1,3 +1,4 @@
+import { Select, SelectItem, Button, Input, Textarea } from '@heroui/react'
 import { useState } from 'react'
 
 export default function Feedback() {
@@ -16,26 +17,26 @@ export default function Feedback() {
         <section className="editor-main">
           <div className="editor-fields">
             <label>
-              Ваше имя<input placeholder="Например, Анна" />
+              Ваше имя<Input classNames={{ inputWrapper: "ui-field-frame" }} aria-label="Ваше имя" placeholder="Например, Анна" />
             </label>
             <label>
-              Email<input type="email" placeholder="you@example.com" />
+              Email<Input classNames={{ inputWrapper: "ui-field-frame" }} type="email" aria-label="Email" placeholder="you@example.com" />
             </label>
             <label>
               Тема
-              <select>
-                <option>Вопрос по каталогу</option>
-                <option>Ошибка в тексте или аккордах</option>
-                <option>Права на произведение</option>
-                <option>Другое</option>
-              </select>
+              <Select aria-label="Тема" defaultSelectedKeys={["Вопрос по каталогу"]}>
+                <SelectItem key="Вопрос по каталогу">Вопрос по каталогу</SelectItem>
+                <SelectItem key="Ошибка в тексте или аккордах">Ошибка в тексте или аккордах</SelectItem>
+                <SelectItem key="Права на произведение">Права на произведение</SelectItem>
+                <SelectItem key="Другое">Другое</SelectItem>
+              </Select>
             </label>
           </div>
-          <textarea aria-label="Сообщение" placeholder="Опишите ваше обращение" />
+          <Textarea disableAutosize classNames={{ inputWrapper: "ui-field-frame" }} aria-label="Сообщение" placeholder="Опишите ваше обращение" />
           <div className="editor-actions">
-            <button className="primary-button" type="button" onClick={() => setSent(true)}>
+            <Button data-ui-plain className="primary-button" type="button" onClick={() => setSent(true)}>
               Отправить
-            </button>
+            </Button>
           </div>
           {sent && <p className="field-note">Это демонстрационная версия — сообщения никуда не отправляются.</p>}
         </section>

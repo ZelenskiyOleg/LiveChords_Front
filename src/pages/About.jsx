@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link } from '@heroui/react'
 
 export default function About() {
   return (
@@ -17,8 +17,8 @@ export default function About() {
         и включать режим чтения. Каталог можно открыть списком или сеткой карточек.
       </p>
       <p>
-        Каталог загружается с сервера. Отправка новых песен пока недоступна. Можно открыть <Link to="/editor">редактор песни</Link> или{' '}
-        <Link to="/feedback">страницу обратной связи</Link>.
+        Каталог загружается с сервера. Отправка новых песен пока недоступна. Можно открыть <Link href="/editor">редактор песни</Link> или{' '}
+        <Link href="/feedback">страницу обратной связи</Link>.
       </p>
     </main>
   )

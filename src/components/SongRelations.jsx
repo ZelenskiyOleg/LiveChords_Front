@@ -1,5 +1,5 @@
+import { Select, SelectItem, Button, Input, Link } from '@heroui/react'
 import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import usePublic from '../api/usePublic.js'
 import { catalogPath } from '../api/public.js'
 import { changeRelation, nextRelationOffset, relationTarget, relationsPath } from '../api/songRelations.js'
@@ -52,11 +52,11 @@ export default function SongRelations({ songId, session, onChange }) {
       <fieldset disabled={busy}>
         <legend>Добавить оригинал этой песни</legend>
         <p>Текущая песня будет связана с выбранным оригиналом как кавер или перевод.</p>
-        <label>Тип связи <select value={type} onChange={event => setType(event.target.value)}>
-          <option value="cover">Кавер</option><option value="translation">Перевод</option>
-        </select></label>
+        <label>Тип связи <Select aria-label="Тип связи" selectedKeys={[type]} onChange={event => setType(event.target.value)}>
+          <SelectItem key="cover">Кавер</SelectItem><SelectItem key="translation">Перевод</SelectItem>
+        </Select></label>
         <OriginalSearch selected={selected} onSelect={setSelected} busy={busy} />
-        <button type="submit" className="editor-outline-button" disabled={!selected || busy}>{busy ? 'Сохранение…' : 'Добавить связь'}</button>
+        <Button data-ui-plain type="submit" className="editor-outline-button" isDisabled={!selected || busy}>{busy ? 'Сохранение…' : 'Добавить связь'}</Button>
       </fieldset>
     </form>}
   </section>
@@ -78,7 +78,7 @@ function RelationList({ songId, direction, canEdit, busy, onDelete }) {
       <h3>{group.label}</h3>
       <div className="catalog-list song-relations-list">{group.items.map(item => <div key={`${item.type}-${item.songId}`}>
         <RelationSong item={item} />
-        {canEdit && <button type="button" className="editor-outline-button" disabled={busy} aria-label={`Удалить связь: ${labels[item.type]} — ${item.title}`} onClick={() => onDelete(relationTarget(songId, direction, item))}>Удалить связь</button>}
+        {canEdit && <Button data-ui-plain type="button" className="editor-outline-button" isDisabled={busy} aria-label={`Удалить связь: ${labels[item.type]} — ${item.title}`} onClick={() => onDelete(relationTarget(songId, direction, item))}>Удалить связь</Button>}
       </div>)}</div>
     </section>)}
     {(offset > 0 || (items && nextRelationOffset(items, offset) !== null)) && <Pagination offset={offset} nextOffset={items ? nextRelationOffset(items, offset) : null} onChange={setOffset} loading={state.loading || busy} />}
@@ -96,13 +96,13 @@ function RelationSong({ item }) {
 
 export function RelationSongRow({ item, audioUrl, durationSeconds, photoUrl, serviceLinks = [] }) {
   return <div className="song-relation-row">
-    <Link className="song-row" to={`/song/${encodeURIComponent(item.songId)}`}>
+    <Link className="song-row" href={`/song/${encodeURIComponent(item.songId)}`}>
       <ArtistPhoto src={photoUrl} className="song-relation-avatar" />
       <span className="song-row-text"><b>{item.title}</b>{item.artistName && <small>{item.artistName}</small>}</span>
     </Link>
     {audioUrl && <RelationAudio key={audioUrl} src={audioUrl} title={item.title} durationSeconds={durationSeconds} />}
     {serviceLinks.length > 0 && <nav className="song-relation-services" aria-label={`Слушать «${item.title}» на сервисах`}>
-      {serviceLinks.map(link => <a key={link.key} href={link.url} target="_blank" rel="noopener noreferrer" aria-label={`Открыть «${item.title}» — ${link.label} (новая вкладка)`}>{link.label}</a>)}
+      {serviceLinks.map(link => <Link key={link.key} href={link.url} target="_blank" rel="noopener noreferrer" aria-label={`Открыть «${item.title}» — ${link.label} (новая вкладка)`}>{link.label}</Link>)}
     </nav>}
   </div>
 }
@@ -132,9 +132,9 @@ function RelationAudio({ src, title, durationSeconds }) {
       onDurationChange={event => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
       onError={() => setError(true)} onCanPlay={() => setError(false)} />
     <div className="song-audio-controls" role="group" aria-label={`Аудиоплеер: ${title}`}>
-      <button type="button" onClick={toggleAudio} aria-label={playing ? 'Приостановить аудио' : 'Воспроизвести аудио'}>
+      <Button data-ui-plain type="button" onClick={toggleAudio} aria-label={playing ? 'Приостановить аудио' : 'Воспроизвести аудио'}>
         {playing ? <Pause size={16} /> : <Play size={16} />}
-      </button>
+      </Button>
       <AudioScrubber src={src} currentTime={currentTime} duration={effectiveDuration} onSeek={time => {
         if (audioRef.current) audioRef.current.currentTime = time
         setCurrentTime(time)
@@ -151,13 +151,13 @@ export function OriginalSearch({ selected, onSelect, busy }) {
   const q = query.trim()
   const state = usePublic(q ? catalogPath('songs', { q, offset }) : null, 300)
   return <div>
-    <div className="editor-metadata" style={{ display: 'block' }}><label>Поиск опубликованной песни-оригинала <input placeholder="Введите название песни или исполнителя" type="search" value={query} onChange={event => { setQuery(event.target.value); setOffset(0) }} /></label></div>
+    <div className="editor-metadata" style={{ display: 'block' }}><label>Поиск опубликованной песни-оригинала <Input classNames={{ inputWrapper: "ui-field-frame" }} placeholder="Введите название песни или исполнителя" type="search" value={query} onChange={event => { setQuery(event.target.value); setOffset(0) }} /></label></div>
     {selected && <p role="status">Выбран оригинал: {selected.title}{selected.artistName ? ` — ${selected.artistName}` : ''}</p>}
     {q && <>
       <ApiState state={state} empty={Boolean(state.data) && !state.data.items.length} emptyText="Песни не найдены." />
       <div className="catalog-list">{state.data?.items.map(song => <div key={song.id}>
         <SongRow song={song} compact />
-        <button type="button" className="editor-outline-button" disabled={busy} aria-pressed={selected?.id === song.id} onClick={() => onSelect(song)}>Выбрать «{song.title}»</button>
+        <Button data-ui-plain type="button" className="editor-outline-button" isDisabled={busy} aria-pressed={selected?.id === song.id} onClick={() => onSelect(song)}>Выбрать «{song.title}»</Button>
       </div>)}</div>
       <Pagination offset={offset} nextOffset={state.data?.nextOffset} onChange={setOffset} loading={state.loading || busy} />
     </>}

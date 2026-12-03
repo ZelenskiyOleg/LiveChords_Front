@@ -1,7 +1,7 @@
+import { Button, Link } from '@heroui/react'
 import { useState } from "react"
 import usePublic from "../api/usePublic.js"
 import { catalogPath } from "../api/public.js"
-import { Link } from "react-router-dom"
 import ArtistFormDialog from "../components/ArtistFormDialog.jsx"
 import useAuth from "../api/useAuth.js"
 import ApiState, { Pagination } from "../components/ApiState.jsx"
@@ -30,11 +30,11 @@ export default function Artists() {
           <h1>Исполнители</h1>
           <p>Авторы и команды LiveChords</p>
         </div>
-        {canManage && <button className="primary-button" type="button" onClick={() => { setCreated(null); setOpen(true) }}>Добавить исполнителя</button>}
+        {canManage && <Button data-ui-plain className="primary-button" type="button" onClick={() => { setCreated(null); setOpen(true) }}>Добавить исполнителя</Button>}
       </div>
 
       {canManage && <ArtistFormDialog open={open} onClose={() => setOpen(false)} onCreated={onCreated} session={session} />}
-      {created && <p role="status">Исполнитель «{created.name}» создан. <Link to={`/artist/${created.id}`}>Открыть карточку исполнителя</Link></p>}
+      {created && <p role="status">Исполнитель «{created.name}» создан. <Link href={`/artist/${created.id}`}>Открыть карточку исполнителя</Link></p>}
 
       {authError && !authLoading && <p className="form-error" role="alert">{authError}</p>}
       <ApiState state={state} empty={Boolean(state.data) && !artists.length} emptyText="Исполнители пока не добавлены." />

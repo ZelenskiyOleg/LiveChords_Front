@@ -1,5 +1,5 @@
+import { Link } from '@heroui/react'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { ArrowRight } from './library.jsx'
 
 const phrases = [
@@ -70,10 +70,10 @@ export default function HeroBand({ stats }) {
       </p>
 
       <div className="hero-actions">
-        <Link className="hero-primary" to="/musics">
+        <Link className="hero-primary" href="/musics">
           Каталог песен <ArrowRight size={17} />
         </Link>
-        <Link className="hero-secondary" to="/editor">
+        <Link className="hero-secondary" href="/editor">
           Добавить песню
         </Link>
       </div>

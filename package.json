@@ -11,8 +11,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@heroui/react": "2.8.10",
     "@paper-design/shaders-react": "^0.0.84",
     "@tailwindcss/vite": "^4.3.5",
+    "framer-motion": "12.43.0",
     "lucide-react": "^1.83.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

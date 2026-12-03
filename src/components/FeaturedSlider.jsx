@@ -1,5 +1,5 @@
+import { Button, Link } from '@heroui/react'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { ArrowRight } from './library.jsx'
 
@@ -31,7 +31,7 @@ export default function FeaturedSlider({ songs }) {
       aria-roledescription="карусель"
       aria-label="Песни каталога"
     >
-      <Link className="featured-song" aria-live="polite" to={`/song/${song.id}`} key={song.id}>
+      <Link className="featured-song" aria-live="polite" href={`/song/${song.id}`} key={song.id}>
         {song.coverUrl && <img className="featured-cover" src={song.coverUrl} alt="" />}
         <span className="featured-shade" />
         <span className="featured-top">
@@ -55,7 +55,7 @@ export default function FeaturedSlider({ songs }) {
       <div className="featured-controls">
         <div className="featured-dots" aria-label="Выбрать песню">
           {songs.map((item, position) => (
-            <button
+            <Button data-ui-plain
               key={item.id}
               type="button"
               aria-label={`Песня ${position + 1}: ${item.title}`}
@@ -66,12 +66,12 @@ export default function FeaturedSlider({ songs }) {
           ))}
         </div>
         <div className="featured-arrows">
-          <button type="button" aria-label="Предыдущая песня" onClick={() => go(index - 1, -1)}>
+          <Button data-ui-plain type="button" aria-label="Предыдущая песня" onClick={() => go(index - 1, -1)}>
             <ChevronLeft size={17} />
-          </button>
-          <button type="button" aria-label="Следующая песня" onClick={() => go(index + 1, 1)}>
+          </Button>
+          <Button data-ui-plain type="button" aria-label="Следующая песня" onClick={() => go(index + 1, 1)}>
             <ChevronRight size={17} />
-          </button>
+          </Button>
         </div>
       </div>
     </div>

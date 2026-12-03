@@ -1,6 +1,6 @@
+import { Button, Link } from '@heroui/react'
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { Link } from 'react-router-dom'
 import useAuth from '../api/useAuth.js'
 import SongImportForm from '../components/SongImportForm.jsx'
 
@@ -24,14 +24,14 @@ export default function Account() {
       <div className="workspace-layout">
         <nav className="account-sidebar" aria-label="Разделы аккаунта">
           {[...tabs, ...(session?.canPrepare ? ['Импорт песен'] : [])].map((item) => (
-            <button key={item} className={tab === item ? 'active' : ''} onClick={() => {
+            <Button data-ui-plain key={item} className={tab === item ? 'active' : ''} onClick={() => {
               if (item === 'Импорт песен') {
                 flushSync(() => setTab(item))
                 importFileRef.current?.click()
               } else setTab(item)
             }}>
               {item}
-            </button>
+            </Button>
           ))}
         </nav>
 
@@ -49,22 +49,22 @@ export default function Account() {
                   <>
                     <b>{accountName}</b>
                     {session.email && <p>{session.email}</p>}
-                    <button className="primary-button" type="button" onClick={logout}>Выйти</button>
+                    <Button data-ui-plain className="primary-button" type="button" onClick={logout}>Выйти</Button>
                   </>
                 ) : (
                   <>
                     <b>Вы не вошли</b>
                     <p>Войдите через Live Account, чтобы увидеть свой профиль.</p>
-                    <button className="primary-button" type="button" onClick={() => login('/account')}>
+                    <Button data-ui-plain className="primary-button" type="button" onClick={() => login('/account')}>
                       Войти в Live Account
-                    </button>
+                    </Button>
                   </>
                 )}
                 {error && <p role="alert">{error}</p>}
                 {!loading && error && !session && (
-                  <button className="text-button" type="button" onClick={() => refresh()}>
+                  <Button data-ui-plain className="text-button" type="button" onClick={() => refresh()}>
                     Повторить проверку
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -74,7 +74,7 @@ export default function Account() {
             <div className="empty-state">
               <b>История пуста</b>
               <p>Откройте песню, и она появится в этом разделе.</p>
-              <Link to="/musics">Перейти в каталог</Link>
+              <Link href="/musics">Перейти в каталог</Link>
             </div>
           )}
 
@@ -82,7 +82,7 @@ export default function Account() {
             <div className="empty-state">
               <b>Заявок пока нет</b>
               <p>Добавьте песню — заявка появится здесь после отправки на модерацию.</p>
-              <Link to="/editor">Добавить песню</Link>
+              <Link href="/editor">Добавить песню</Link>
             </div>
           )}
 

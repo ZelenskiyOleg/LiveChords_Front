@@ -1,5 +1,6 @@
+import { Button, Link } from '@heroui/react'
 import { useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { createImportSubmission, previewImport, validateImportArchive } from '../api/drafts.js'
 
 export default function SongImportForm({ session, fileInputRef }) {
@@ -44,7 +45,7 @@ export default function SongImportForm({ session, fileInputRef }) {
     <p>Архив заполнит форму редактирования. Песня будет опубликована только после нажатия «Сохранить» в редакторе.</p>
     <form onSubmit={submit} aria-busy={sending}>
       <p><label htmlFor="song-import-archive">ZIP-архив, не более 50 МиБ</label></p>
-      <button className="text-button" type="button" disabled={sending} onClick={() => archiveInput.current?.click()}>Выбрать ZIP</button>
+      <Button data-ui-plain className="text-button" type="button" isDisabled={sending} onClick={() => archiveInput.current?.click()}>Выбрать ZIP</Button>
       <p>{file ? file.name : 'Файл не выбран.'}</p>
       <input ref={archiveInput} hidden id="song-import-archive" type="file" accept=".zip,application/zip,application/x-zip-compressed" disabled={sending} aria-describedby="song-import-hint" onChange={event => {
         const selected = event.target.files?.[0] ?? null
@@ -53,14 +54,14 @@ export default function SongImportForm({ session, fileInputRef }) {
         setError(validateImportArchive(selected))
       }} />
       <p id="song-import-hint">Проверьте текст, аккорды и вложения перед сохранением.</p>
-      <button className="primary-button" type="submit" disabled={sending || !file || !session?.canPrepare || !session.csrfToken}>{sending ? 'Подготовка архива…' : 'Загрузить в редактор'}</button>
+      <Button data-ui-plain className="primary-button" type="submit" isDisabled={sending || !file || !session?.canPrepare || !session.csrfToken}>{sending ? 'Подготовка архива…' : 'Загрузить в редактор'}</Button>
       {sending && <p role="status">Проверяем архив и аудио. Песни пока не публикуются.</p>}
       {error && <p className="form-error" role="alert">{error}</p>}
     </form>
     {preview && <section aria-labelledby="song-import-result">
       <h3 id="song-import-result">Песни подготовлены для редактирования</h3>
       <p>Ничего не опубликовано. Откройте нужную песню и сохраните её в редакторе.</p>
-      <ul>{preview.tracks.map(track => <li key={track.index}><Link to={editorUrl(preview, track)}>{track.song.title} — открыть редактор</Link></li>)}</ul>
+      <ul>{preview.tracks.map(track => <li key={track.index}><Link href={editorUrl(preview, track)}>{track.song.title} — открыть редактор</Link></li>)}</ul>
       {preview.report.warnings.length > 0 && <p>В архиве есть предупреждения по аккордам. Они будут показаны в редакторе.</p>}
     </section>}
   </section>

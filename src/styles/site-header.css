@@ -1,7 +1,9 @@
 .site-header.liveset-header {
-  position: relative;
+  --liveset-header-height: 82px;
+  position: sticky;
+  top: 0;
   z-index: 30;
-  min-height: 82px;
+  min-height: var(--liveset-header-height);
   height: auto;
   border: 0;
   background: #fff;
@@ -15,7 +17,7 @@
 .liveset-header-inner {
   display: flex;
   align-items: center;
-  min-height: 82px;
+  min-height: var(--liveset-header-height);
   padding: 19px 15px;
   gap: 18px;
 }
@@ -29,6 +31,7 @@
   font-size: 24px;
   font-weight: 900;
   letter-spacing: -.8px;
+  text-decoration: none;
   line-height: 1;
 }
 .liveset-brand-accent { color: #1762ef; }
@@ -47,6 +50,8 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-width: 0;
+  height: auto;
   padding: 10px 8px;
   border: 0;
   border-radius: 0;
@@ -63,33 +68,18 @@
   color: #43b1e6;
 }
 
-.liveset-header-actions svg { flex: none; color: #d6d6d6; }
+.liveset-header-actions svg { flex: none; margin: 0; color: #d6d6d6; }
+.liveset-account svg { width: 18px; height: 18px; }
+.liveset-search-toggle svg { width: 23px; height: 23px; }
+.liveset-mobile-toggle svg { width: 22px; height: 22px; margin: 0; }
 .liveset-header-actions > :hover svg { color: #43b1e6; }
 .liveset-account span { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .liveset-account:disabled { opacity: .5; cursor: default; }
 
-.liveset-submenu {
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(10px);
-  transition: opacity 220ms ease-out, transform 220ms ease-out, visibility 220ms;
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: 32;
-  width: max-content;
-  min-width: 160px;
-  max-width: calc(100vw - 30px);
-  padding: 2px 0;
-  margin: 0;
-  list-style: none;
-  border-radius: 5px;
-  background: #fff;
-  box-shadow: 0 2px 7px #0000001a;
-}
-.liveset-submenu.is-open { opacity: 1; visibility: visible; transform: translateY(0); }
-
-.liveset-submenu a {
+.liveset-songs-dropdown [role="menuitem"] {
+  width: 100%;
+  border-radius: 0;
+  text-decoration: none;
   display: block;
   padding: 10px 23px;
   color: #a3a3a3;
@@ -99,7 +89,20 @@
   transition: color .12s ease, background .12s ease;
 }
 
-.liveset-submenu a:hover, .liveset-submenu a:focus-visible { color: #43b1e6; background: #f7f7f7; }
+.liveset-songs-dropdown {
+  z-index: 32;
+  width: max-content;
+  min-width: 160px;
+  max-width: calc(100vw - 30px);
+  padding: 2px 0;
+  border: 0;
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 2px 7px #0000001a;
+  font-family: var(--font-family);
+}
+.liveset-songs-dropdown [role="menu"] { gap: 0; min-width: 0; padding: 0; }
+.liveset-songs-dropdown [role="menuitem"]:is(:hover, [data-focus], [data-hover]) { color: #43b1e6; background: #f7f7f7; }
 .liveset-header :focus-visible { outline: 2px solid #43b1e6; outline-offset: 2px; }
 .liveset-mobile-toggle { display: none; }
 .liveset-search-panel {
@@ -127,10 +130,12 @@
   background: #fff;
   color: #919191;
 }
-.liveset-header .global-search input { font-size: 36px; color: #333; }
+.liveset-header .global-search input { padding: 0; box-shadow: none; font-size: 36px; color: #333; }
 .liveset-header .global-search > svg { width: 30px; height: 30px; flex: none; }
 .liveset-header .global-search input::placeholder { color: #919191; }
 .liveset-header .search-suggestions { top: calc(100% + 8px); color: #666; background: #fff; border-color: #ddd; max-height: 50dvh; overflow-y: auto; }
+.liveset-header .search-suggestions a[data-focused] { background: #f2f6ff; }
+.liveset-header .global-search .kbd { min-width: 0; height: auto; background: transparent; font-family: inherit; }
 .liveset-header [hidden] { display: none; }
 
 @media (max-width: 1300px) {
@@ -138,7 +143,7 @@
 }
 
 @media (max-width: 767px) {
-  .site-header.liveset-header { min-height: 60px; }
+  .site-header.liveset-header { --liveset-header-height: 60px; }
   .liveset-header-inner { min-height: 60px; padding: 8px 12px; gap: 10px; }
   .liveset-brand { font-size: 22px; }
   .liveset-mobile-toggle {
@@ -170,9 +175,7 @@
   }
   .liveset-navigation.is-open { display: block; }
   .liveset-menu-group > button, .liveset-nav-link { width: 100%; justify-content: space-between; padding: 12px 0; font-size: 16px; }
-  .liveset-submenu { position: static; width: 100%; max-width: none; box-shadow: none; padding: 0; max-height: 0; overflow: hidden; transition: max-height 260ms ease-out, opacity 220ms ease-out, transform 220ms ease-out, visibility 260ms; }
-  .liveset-submenu.is-open { max-height: 400px; }
-  .liveset-submenu a { padding: 10px 16px; }
+  .liveset-songs-dropdown [role="menuitem"] { padding: 10px 16px; }
   .liveset-search-panel { padding: 24px 12px; }
   .site-header.liveset-header .global-search { height: 68px; padding: 0 16px; gap: 12px; }
   .liveset-header .global-search input { font-size: 20px; }
@@ -181,5 +184,22 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .liveset-submenu, .liveset-submenu a, .liveset-search-panel { transition: none; }
+  .liveset-songs-dropdown, .liveset-search-panel { transition: none; }
 }
+
+.liveset-header .header-search-field { flex: 1; min-width: 0; }
+
+.liveset-theme-toggle svg { width: 21px; height: 21px; }
+.dark .site-header.liveset-header,
+.dark .liveset-search-panel,
+.dark .liveset-navigation.is-open,
+.dark .liveset-songs-dropdown { background: #1b1e24; }
+.dark .liveset-brand { color: var(--ink); }
+.dark .liveset-brand-accent { color: var(--sage); }
+.dark .liveset-header .global-search,
+.dark .liveset-header .search-suggestions { background: #242830; color: var(--ink); border-color: var(--line); }
+.dark .liveset-header .global-search input { color: var(--ink); }
+.dark .liveset-header .global-search input::placeholder { color: var(--muted-ink); }
+.dark .liveset-header .search-suggestions a:hover,
+.dark .liveset-header .search-suggestions a:is([data-focus], [data-hover]),
+.dark .liveset-songs-dropdown [role="menuitem"]:is(:hover, [data-focus], [data-hover]) { background: #25334d; }

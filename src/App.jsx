@@ -1,4 +1,5 @@
-import { Route, Routes } from 'react-router-dom'
+import { HeroUIProvider } from '@heroui/react'
+import { Route, Routes, useNavigate } from 'react-router-dom'
 import SiteHeader from './components/SiteHeader.jsx'
 import SiteFooter from './components/SiteFooter.jsx'
 import Home from './pages/Home.jsx'
@@ -14,8 +15,9 @@ import Feedback from './pages/Feedback.jsx'
 import Legal from './pages/Legal.jsx'
 
 export default function App() {
+  const navigate = useNavigate()
   return (
-    <>
+    <HeroUIProvider navigate={navigate}>
       <SiteHeader />
       <Routes>
         <Route path="/" element={<Home />} />
@@ -33,6 +35,6 @@ export default function App() {
         <Route path="/terms" element={<Legal page="terms" />} />
       </Routes>
       <SiteFooter />
-    </>
+    </HeroUIProvider>
   )
 }

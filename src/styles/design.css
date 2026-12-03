@@ -511,7 +511,6 @@ body{font-size:15px}
 
 .audio-scrubber{position:relative;flex:1;min-width:0;height:32px;color:#fffefa}
 .audio-scrubber canvas{display:block;width:100%;height:100%}
-.song-audio-controls .audio-scrubber input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
 .audio-scrubber:focus-within{outline:2px solid currentColor;outline-offset:3px;border-radius:4px}
 
 .lyrics-layout.lyrics-layout-reading{grid-template-columns:minmax(0,1fr)}
@@ -617,10 +616,10 @@ button,select,label{font-weight:600}
 /* Главная: поиск и компактный каталог по образцу. */
 .library-home{padding-top:56px;padding-bottom:72px}
 .home-catalog-search{display:flex;align-items:center;gap:16px;min-height:84px;padding:12px 28px;border-radius:48px;background:#f2f2f2;color:var(--ink)}
-.home-catalog-search input{flex:1;min-width:0;width:100%;padding:0;border:0;outline:0;background:transparent;color:inherit;font:inherit;font-size:28px}
+.home-catalog-search input{flex:1;min-width:0;width:100%;padding:0;border:0;outline:0;box-shadow:none;background:transparent;color:inherit;font:inherit;font-size:28px}
 .home-catalog-search input::placeholder{color:#737373;opacity:1}
 .home-catalog-search button{display:grid;place-items:center;flex:none;width:48px;height:48px;padding:10px;border:0;border-radius:50%;background:transparent;color:#737373;cursor:pointer}
-.home-catalog-search button svg{width:28px;height:28px}
+.home-catalog-search button svg{width:28px;height:28px;margin:0}
 .home-catalog-search button:hover{background:#e5e5e5;color:var(--ink)}
 .home-catalog-search:focus-within{outline:2px solid var(--sage);outline-offset:4px}
 .home-catalog-search button:focus-visible{outline:2px solid var(--sage);outline-offset:2px}
@@ -630,11 +629,11 @@ button,select,label{font-weight:600}
 .home-catalog-heading>a{flex:none;color:var(--muted-ink);font-size:14px}
 .home-catalog-heading>a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 .home-catalog .music-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 28px}
-.home-catalog .music-item{min-width:0;gap:20px;padding:16px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+.home-catalog .music-item{color:inherit;flex-direction:row;align-items:center;min-width:0;gap:20px;padding:16px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
 .home-catalog .music-item:hover{background:transparent;transform:none}
 .home-catalog .music-cover{flex:none;width:48px;height:48px;border-radius:3px}
 .home-catalog .music-body{min-width:0;gap:5px}
-.home-catalog .music-body>a{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:700;line-height:1.4}
+.home-catalog .music-body>a{display:block;width:auto;border-radius:0;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:15px;font-weight:700;line-height:1.4}
 .home-catalog .music-artist{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted-ink);font-size:14px;line-height:1.4}
 @media (max-width:1000px){.home-catalog .music-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:620px){.library-home{padding-top:32px;padding-bottom:48px}.home-catalog-search{min-height:64px;padding:8px 16px;gap:8px}.home-catalog-search input{font-size:18px}.home-catalog-search button{width:40px;height:40px;padding:8px}.home-catalog-search button svg{width:24px;height:24px}.home-catalog{margin-top:40px}.home-catalog-heading{margin-bottom:16px}.home-catalog-heading h1{font-size:19px}.home-catalog .music-grid{grid-template-columns:minmax(0,1fr)}.home-catalog .music-item{gap:16px}}
@@ -698,4 +697,51 @@ button,select,label{font-weight:600}
   .song-relation-row>.song-row{flex-basis:100%}
   .song-relation-audio{flex-basis:100%}
   .song-relation-services{justify-content:flex-start}
+}
+
+.home-artist-tile{min-width:0;padding:0;background:transparent;color:inherit}
+.home-search-field { flex: 1; min-width: 0; }
+.catalog-search-frame { padding: 0; height: auto; min-height: 0; background: transparent; box-shadow: none; }
+.site-footer nav a { color: inherit; font: inherit; }
+
+:where(button[data-ui-plain]) {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  gap: normal;
+  vertical-align: baseline;
+}
+.ui-field-frame { padding: 0; height: auto; min-height: 0; background: transparent; box-shadow: none; }
+
+.audio-scrubber-slider { position: absolute; inset: 0; opacity: 0; }
+.audio-scrubber:focus-within { outline: 2px solid currentColor; outline-offset: 3px; }
+
+
+.home-skeleton-body{flex:1}
+.home-skeleton-title,.home-skeleton-caption{border-radius:4px}
+.home-skeleton-title{width:min(112px,100%);height:21px}
+.home-skeleton-caption{width:min(80px,100%);height:19.6px}
+@media (prefers-reduced-motion:reduce){
+  .home-skeleton-title::before,.home-skeleton-caption::before,
+  .home-skeleton-image::before{animation:none}
+}
+
+.dark .home-catalog-search{background:#242830}
+.dark .home-catalog-search input::placeholder,.dark .home-catalog-search button{color:var(--muted-ink)}
+.dark .home-catalog-search button:hover{background:#25334d;color:var(--ink)}
+
+@media (prefers-reduced-motion:no-preference){
+  ::view-transition-group(root){
+    animation-duration:320ms;
+    animation-timing-function:ease-in-out;
+  }
+  @supports not selector(::view-transition-group(root)){
+    body,.site-header.liveset-header,.site-footer,.home-catalog-search{
+      transition:background-color 320ms ease-in-out,color 320ms ease-in-out,border-color 320ms ease-in-out;
+    }
+  }
 }

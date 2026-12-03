@@ -1,5 +1,6 @@
+import { Select, SelectItem, Button, Link } from '@heroui/react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import {
   ArrowDown,
   ArrowUp,
@@ -218,7 +219,7 @@ function Song({ id }) {
   const key = useMemo(() => (song ? song.musicalKey ? transposeChord(song.musicalKey, steps) : 'Не указана' : ''), [song, steps])
   const chords = songDocument ? [...new Set(songDocument.sections.flatMap((section) => section.lines.flatMap((line) => line.chords.map((chord) => transposeChord(chord.symbol, steps)))))] : []
 
-  if (!song) return <main className="page-container legal-page"><ApiState state={state} /><Link to="/musics">Вернуться в каталог</Link></main>
+  if (!song) return <main className="page-container legal-page"><ApiState state={state} /><Link href="/musics">Вернуться в каталог</Link></main>
 
   const effectiveSize = reading ? fontSize + 4 : fontSize
 
@@ -237,9 +238,9 @@ function Song({ id }) {
               <div className="song-cover-player">
                 {song.coverUrl && <img className="song-cover-image" src={song.coverUrl} alt={`Обложка песни «${song.title}»`} />}
                 {song.audioUrl && (
-                  <button type="button" className="song-cover-play" aria-label={audioPlaying ? 'Приостановить аудио' : 'Воспроизвести аудио'} aria-expanded={showAudio} aria-controls="song-audio-player" onClick={toggleAudio}>
+                  <Button data-ui-plain type="button" className="song-cover-play" aria-label={audioPlaying ? 'Приостановить аудио' : 'Воспроизвести аудио'} aria-expanded={showAudio} aria-controls="song-audio-player" onClick={toggleAudio}>
                     {audioPlaying ? <Pause size={22} /> : <Play size={22} />}
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
@@ -247,14 +248,14 @@ function Song({ id }) {
               <h1>{song.title}</h1>
               {(song.isCover || song.isTranslation) && <p>{[song.isCover && 'Кавер', song.isTranslation && 'Перевод'].filter(Boolean).join(' · ')}</p>}
               {song.artistId ? (
-                <Link className="song-artist" to={`/artist/${song.artistId}`}>
+                <Link className="song-artist" href={`/artist/${song.artistId}`}>
                   <ArtistPhoto src={artistState.data?.mainPhotoUrls?.[0]} className="song-artist-avatar" />
                   <span>{song.artistName ?? 'Исполнитель'}</span>
                 </Link>
               ) : <span>{song.artistName ?? 'Исполнитель не указан'}</span>}
-              {song.audioUrl && <button type="button" className="song-mobile-play" aria-label={audioPlaying ? 'Приостановить аудио' : 'Воспроизвести аудио'} aria-expanded={showAudio} aria-controls="song-audio-player" onClick={toggleAudio}>
+              {song.audioUrl && <Button data-ui-plain type="button" className="song-mobile-play" aria-label={audioPlaying ? 'Приостановить аудио' : 'Воспроизвести аудио'} aria-expanded={showAudio} aria-controls="song-audio-player" onClick={toggleAudio}>
                 {audioPlaying ? <Pause size={28} /> : <Play size={28} fill="currentColor" />}
-              </button>}
+              </Button>}
               <dl className="song-overview-facts">
                 <div><dt>Тональность</dt><dd>{key}</dd></div>
                 <div><dt>Темп</dt><dd>{song.bpm == null ? 'Не указан' : `${song.bpm} BPM`}</dd></div>
@@ -266,9 +267,9 @@ function Song({ id }) {
                   <div className="song-audio-clip">
                   <audio ref={audioRef} className="song-audio" hidden preload="none" onTimeUpdate={(event) => setAudioTime(event.currentTarget.currentTime)} onDurationChange={(event) => setAudioDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)} src={song.audioUrl} onPlay={event => { pauseOtherAudio(event.currentTarget); setAudioPlaying(true) }} onPause={() => setAudioPlaying(false)} onEnded={() => setAudioPlaying(false)} onError={() => setAudioError(true)} onCanPlay={() => setAudioError(false)} />
                   <div className="song-audio-controls" role="group" aria-label="Аудиоплеер">
-                    <button type="button" onClick={toggleAudio} aria-label={audioPlaying ? 'Приостановить аудио' : 'Воспроизвести аудио'}>
+                    <Button data-ui-plain type="button" onClick={toggleAudio} aria-label={audioPlaying ? 'Приостановить аудио' : 'Воспроизвести аудио'}>
                       {audioPlaying ? <Pause size={16} /> : <Play size={16} />}
-                    </button>
+                    </Button>
                     {showAudio && <AudioScrubber src={song.audioUrl} currentTime={audioTime} duration={audioDuration} onSeek={(time) => {
                       if (audioRef.current) audioRef.current.currentTime = time
                       setAudioTime(time)
@@ -293,22 +294,22 @@ function Song({ id }) {
                     {activeVideo === url ? (
                       <iframe src={`https://www.youtube.com/embed/${youtubeId}?autoplay=1&rel=0`} title={title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
                     ) : (
-                      <button type="button" className="song-video-launch" aria-label={`Воспроизвести: ${title}`} onClick={() => { audioRef.current?.pause(); setActiveVideo(url) }}>
+                      <Button data-ui-plain type="button" className="song-video-launch" aria-label={`Воспроизвести: ${title}`} onClick={() => { audioRef.current?.pause(); setActiveVideo(url) }}>
                         <img src={`https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`} alt="" loading="lazy" />
                         <span className="song-video-play"><Play size={26} fill="currentColor" /></span>
-                      </button>
+                      </Button>
                     )}
                   </div>
                 )
                 if (/\.(mp4|webm|ogg)$/i.test(new URL(url).pathname)) return <video key={url} className="song-video-preview" src={url} controls preload="metadata" aria-label={title} onPlay={() => audioRef.current?.pause()} />
-                return <a className="song-video-preview song-video-external" key={url} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Открыть видео ${index + 1} в новой вкладке`}><Video size={36} aria-hidden="true" /></a>
+                return <Link className="song-video-preview song-video-external" key={url} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Открыть видео ${index + 1} в новой вкладке`}><Video size={36} aria-hidden="true" /></Link>
               })}
               {videoUrls.length > 1 && <div className="song-video-controls">
-                <button type="button" aria-label="Предыдущее видео" onClick={() => changeVideo(-1)}><ChevronLeft size={18} aria-hidden="true" /></button>
+                <Button data-ui-plain type="button" aria-label="Предыдущее видео" onClick={() => changeVideo(-1)}><ChevronLeft size={18} aria-hidden="true" /></Button>
                 <div className="song-video-dots" role="group" aria-label="Выбрать видео">
-                  {videoUrls.map((url, index) => <button key={url} type="button" aria-label={`Видео ${index + 1}`} aria-pressed={index === currentVideoIndex} onClick={() => { setActiveVideo(null); setVideoIndex(index) }} />)}
+                  {videoUrls.map((url, index) => <Button data-ui-plain key={url} type="button" aria-label={`Видео ${index + 1}`} aria-pressed={index === currentVideoIndex} onClick={() => { setActiveVideo(null); setVideoIndex(index) }} />)}
                 </div>
-                <button type="button" aria-label="Следующее видео" onClick={() => changeVideo(1)}><ChevronRight size={18} aria-hidden="true" /></button>
+                <Button data-ui-plain type="button" aria-label="Следующее видео" onClick={() => changeVideo(1)}><ChevronRight size={18} aria-hidden="true" /></Button>
               </div>}
             </div>
           )}
@@ -319,67 +320,67 @@ function Song({ id }) {
       <div className="page-container song-content">
         <div ref={contentTabsRef} className="song-content-tabs" role="tablist" aria-label="Содержание песни">
           {[['lyrics', 'Слова'], ['translations', 'Переводы'], ['guides', 'Гайды']].map(([value, label]) => (
-            <button key={value} type="button" role="tab" id={`song-tab-${value}`} aria-controls={`song-panel-${value}`} aria-selected={contentTab === value} tabIndex={contentTab === value ? 0 : -1} onClick={() => setContentTab(value)} onKeyDown={(event) => {
+            <Button data-ui-plain key={value} type="button" role="tab" id={`song-tab-${value}`} aria-controls={`song-panel-${value}`} aria-selected={contentTab === value} tabIndex={contentTab === value ? 0 : -1} onClick={() => setContentTab(value)} onKeyDown={(event) => {
               if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
               event.preventDefault()
               const tabs = ['lyrics', 'translations', 'guides']
               const next = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs.at(-1) : tabs[(tabs.indexOf(value) + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]
               setContentTab(next)
               document.getElementById(`song-tab-${next}`)?.focus()
-            }}>{label}</button>
+            }}>{label}</Button>
           ))}
         </div>
         <div role="tabpanel" id="song-panel-lyrics" aria-labelledby="song-tab-lyrics" hidden={contentTab !== 'lyrics'}>
         <div className="music-toolbar" aria-label="Настройки отображения песни">
           <div className="transpose-control">
-            <button aria-label="Транспонировать ниже" onClick={() => setSteps(steps - 1)}>
+            <Button data-ui-plain aria-label="Транспонировать ниже" onClick={() => setSteps(steps - 1)}>
               <ArrowDown size={14} />
-            </button>
+            </Button>
             <span>{key}</span>
-            <button aria-label="Транспонировать выше" onClick={() => setSteps(steps + 1)}>
+            <Button data-ui-plain aria-label="Транспонировать выше" onClick={() => setSteps(steps + 1)}>
               <ArrowUp size={14} />
-            </button>
-            <button className="toolbar-reset" onClick={() => setSteps(0)}>
+            </Button>
+            <Button data-ui-plain className="toolbar-reset" onClick={() => setSteps(0)}>
               Сброс
-            </button>
+            </Button>
           </div>
 
           <span className="toolbar-divider" />
 
-          <button aria-label="Уменьшить текст" onClick={() => setFontSize(Math.max(12, fontSize - 1))}>
+          <Button data-ui-plain aria-label="Уменьшить текст" onClick={() => setFontSize(Math.max(12, fontSize - 1))}>
             <Minus size={14} />
-          </button>
+          </Button>
           <span className="font-value">{effectiveSize}</span>
-          <button aria-label="Увеличить текст" onClick={() => setFontSize(Math.min(28, fontSize + 1))}>
+          <Button data-ui-plain aria-label="Увеличить текст" onClick={() => setFontSize(Math.min(28, fontSize + 1))}>
             <Plus size={14} />
-          </button>
+          </Button>
 
           <span className="toolbar-divider" />
 
-          <button className={showText ? 'toolbar-selected' : ''} onClick={() => setShowText(!showText)}>
+          <Button data-ui-plain className={showText ? 'toolbar-selected' : ''} onClick={() => setShowText(!showText)}>
             Текст
-          </button>
-          <button className={showChords ? 'toolbar-selected' : ''} onClick={() => setShowChords(!showChords)}>
+          </Button>
+          <Button data-ui-plain className={showChords ? 'toolbar-selected' : ''} onClick={() => setShowChords(!showChords)}>
             Аккорды
-          </button>
-          <button className={reading ? 'toolbar-selected' : ''} aria-pressed={reading} onClick={() => setReading(!reading)}>
+          </Button>
+          <Button data-ui-plain className={reading ? 'toolbar-selected' : ''} aria-pressed={reading} onClick={() => setReading(!reading)}>
             <BookOpen size={14} />
             <span className="reading-label">Чтение</span>
-          </button>
-          <button type="button" className={showStructure ? 'toolbar-selected' : ''} aria-expanded={showStructure} aria-controls="song-structure-panel" onClick={() => setShowStructure(value => !value)}>
+          </Button>
+          <Button data-ui-plain type="button" className={showStructure ? 'toolbar-selected' : ''} aria-expanded={showStructure} aria-controls="song-structure-panel" onClick={() => setShowStructure(value => !value)}>
             Структура
-          </button>
+          </Button>
           <section className="song-toolbar-actions" aria-label="Инструменты песни">
             <div className="action-buttons">
-              <button type="button" onClick={() => window.print()}>
+              <Button data-ui-plain type="button" onClick={() => window.print()}>
                 <Printer size={16} />
                 Печать
-              </button>
-              <button type="button" onClick={() => window.print()}>
+              </Button>
+              <Button data-ui-plain type="button" onClick={() => window.print()}>
                 <Download size={16} />
                 Сохранить как PDF
-              </button>
-              <button
+              </Button>
+              <Button data-ui-plain
                 type="button"
                 onClick={() =>
                   navigator.clipboard?.writeText(
@@ -392,13 +393,13 @@ function Song({ id }) {
                       .join('\n\n'),
                   )
                 }
-                disabled={!songDocument}
+                isDisabled={!songDocument}
               >
                 <Copy size={16} />
                 Копировать
-              </button>
+              </Button>
               {session?.canPrepare && (
-                <Link className="song-edit-action" to={`/editor?songId=${song.id}${source.requiresSource && originalId ? `&sourceId=${encodeURIComponent(originalId)}` : ''}`}>
+                <Link className="song-edit-action" href={`/editor?songId=${song.id}${source.requiresSource && originalId ? `&sourceId=${encodeURIComponent(originalId)}` : ''}`}>
                   <Pencil size={16} />
                   Редактировать песню
                 </Link>
@@ -415,9 +416,9 @@ function Song({ id }) {
         <div className="song-structure">
           <span>СТРУКТУРА</span>
           {sections.map((section, index) => (
-            <a key={section.appearanceId} href={`#section-${index}`}>
+            <Link key={section.appearanceId} href={`#section-${index}`}>
               {section.label}{section.repeatCount > 1 && ` x${section.repeatCount}`}
-            </a>
+            </Link>
           ))}
         </div>
           </div>
@@ -426,8 +427,8 @@ function Song({ id }) {
             {source.requiresSource && <ApiState state={{ ...coverLinks, retry: () => setRelationRevision(value => value + 1) }} />}
             {source.missingTypes.map(type => <p role="status" key={type}>{type === 'cover' ? 'Оригинал кавера недоступен.' : 'Оригинал перевода недоступен.'} Опубликованный источник не найден; сохранённая копия документа не отображается.</p>)}
             {originals.length > 0 && <div>
-              {originals.length > 1 && <label>Оригинал для отображения <select value={`${source.selected.type}:${originalId}`} onChange={event => setChosenOriginal(event.target.value)}>{originals.map(item => <option key={`${item.type}:${item.songId}`} value={`${item.type}:${item.songId}`}>{item.type === 'cover' ? 'Кавер' : 'Перевод'} — {item.title}{item.artistName ? ` — ${item.artistName}` : ''}</option>)}</select></label>}
-              {originalState.error?.status === 404 ? <p role="status">Выбранный оригинал недоступен. <button type="button" onClick={originalState.retry}>Повторить</button></p> : <ApiState state={originalState} />}
+              {originals.length > 1 && <label>Оригинал для отображения <Select aria-label="Оригинал для отображения" selectedKeys={[`${source.selected.type}:${originalId}`]} onChange={event => setChosenOriginal(event.target.value)}>{originals.map(item => <SelectItem key={`${item.type}:${item.songId}`}>{item.type === 'cover' ? 'Кавер' : 'Перевод'} — {item.title}{item.artistName ? ` — ${item.artistName}` : ''}</SelectItem>)}</Select></label>}
+              {originalState.error?.status === 404 ? <p role="status">Выбранный оригинал недоступен. <Button data-ui-plain type="button" onClick={originalState.retry}>Повторить</Button></p> : <ApiState state={originalState} />}
             </div>}
         <div className={`lyrics-layout${reading ? ' lyrics-layout-reading' : ''}`}>
           <div className="lyrics-column">
@@ -464,13 +465,13 @@ function Song({ id }) {
               <h3>Аккорды</h3>
               <div className="instrument-tabs">
                 {['Гитара', 'Укулеле', 'Фортепиано'].map((tab) => (
-                  <button
+                  <Button data-ui-plain
                     key={tab}
                     className={instrument === tab ? 'active' : ''}
                     onClick={() => setInstrument(tab)}
                   >
                     {tab}
-                  </button>
+                  </Button>
                 ))}
               </div>
               <div className="diagram-strip">

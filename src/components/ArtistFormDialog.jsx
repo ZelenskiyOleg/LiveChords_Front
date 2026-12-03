@@ -1,3 +1,4 @@
+import { Button, Input, Modal, ModalContent, ModalHeader } from '@heroui/react'
 import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, X } from 'lucide-react'
 import { createArtist, updateArtist, validateArtistPhotos } from '../api/artists.js'
@@ -30,13 +31,6 @@ export default function ArtistFormDialog({ open, onClose, onCreated, session, ar
     setPhotos({ mainPhotos: [], backgroundPhotos: [] })
     setErrors({})
   }
-  useEffect(() => {
-    if (open && !dialog.current.open) {
-      dialog.current.showModal()
-      dialog.current.querySelector('#artist-name').focus()
-    }
-    if (!open && dialog.current.open) dialog.current.close()
-  }, [open])
   useEffect(() => {
     const urls = previews.current
     return () => urls.forEach(url => URL.revokeObjectURL(url))
@@ -77,7 +71,7 @@ export default function ArtistFormDialog({ open, onClose, onCreated, session, ar
     const uploadError = validateArtistPhotos(photos.mainPhotos.map(item => item.file), photos.backgroundPhotos.map(item => item.file), retainedCount)
     setErrors({ name: nameError, mainPhotos: uploadError })
     if (nameError || uploadError) {
-      if (nameError) dialog.current.querySelector('#artist-name').focus()
+      if (nameError) dialog.current?.querySelector('#artist-name')?.focus()
       return
     }
     if (!(editing ? session?.isSuperAdmin : session?.canPrepare) || !session.csrfToken) {
@@ -103,16 +97,19 @@ export default function ArtistFormDialog({ open, onClose, onCreated, session, ar
     }
   }
 
-  return <dialog ref={dialog} className="artist-form-dialog" aria-labelledby="artist-form-title" aria-describedby="artist-form-description" onCancel={event => { event.preventDefault(); close() }}>
+  return <Modal isOpen={open} onClose={close} isDismissable={false} isKeyboardDismissDisabled={saving}
+    hideCloseButton classNames={{ backdrop: 'artist-form-backdrop' }}>
+    <ModalContent ref={dialog} className="artist-form-dialog"
+      aria-describedby="artist-form-description">
     <form onSubmit={submit} noValidate aria-busy={saving}>
-      <header className="artist-form-heading">
-        <div><h2 id="artist-form-title">{editing ? 'Редактировать исполнителя' : 'Добавить исполнителя'}</h2><p id="artist-form-description">{editing ? 'Измените имя, добавьте или удалите фотографии.' : 'Укажите имя и при желании добавьте фотографии.'}</p></div>
-        <button type="button" className="artist-icon-button" aria-label="Закрыть форму исполнителя" disabled={saving} onClick={close}><X size={20} /></button>
-      </header>
+      <ModalHeader as="header" className="artist-form-heading">
+        <div><h2>{editing ? 'Редактировать исполнителя' : 'Добавить исполнителя'}</h2><p id="artist-form-description">{editing ? 'Измените имя, добавьте или удалите фотографии.' : 'Укажите имя и при желании добавьте фотографии.'}</p></div>
+        <Button data-ui-plain type="button" className="artist-icon-button" aria-label="Закрыть форму исполнителя" isDisabled={saving} onClick={close}><X size={20} /></Button>
+      </ModalHeader>
       <div className="artist-form-body">
         <div className="artist-name-field">
           <label htmlFor="artist-name">Имя исполнителя <span aria-hidden="true">*</span></label>
-          <input id="artist-name" name="name" autoFocus autoComplete="organization" required value={name} disabled={saving} placeholder="Например, Моя группа" aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'artist-name-error' : 'artist-name-hint'} onChange={event => { setName(event.target.value); setErrors(current => ({ ...current, name: '' })) }} />
+          <Input classNames={{ inputWrapper: "ui-field-frame" }} id="artist-name" name="name" autoFocus autoComplete="organization" isRequired value={name} isDisabled={saving} placeholder="Например, Моя группа" aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'artist-name-error' : 'artist-name-hint'} onChange={event => { setName(event.target.value); setErrors(current => ({ ...current, name: '' })) }} />
           {errors.name ? <p id="artist-name-error" className="form-error" role="alert">{errors.name}</p> : <p id="artist-name-hint" className="artist-form-hint">Обязательное поле. От 1 до 200 символов.</p>}
         </div>
         <p className="artist-form-hint">JPEG, PNG или WebP. До 10 МиБ на файл, 50 МиБ и 20 фотографий суммарно.</p>
@@ -122,21 +119,22 @@ export default function ArtistFormDialog({ open, onClose, onCreated, session, ar
             <div className="artist-photo-previews">
               {retained[key].map((url, index) => <div className="artist-photo-preview" key={url}>
                 <ArtistPhoto src={url} alt={`${title}, сохранённое фото ${index + 1}`} className="artist-retained-photo" />
-                <button type="button" className="artist-photo-remove" aria-label={`Удалить сохранённое фото ${index + 1}, ${title.toLowerCase()}`} onClick={() => { setRetained(current => ({ ...current, [key]: current[key].filter(value => value !== url) })); setErrors({}) }}><X size={14} /></button>
+                <Button data-ui-plain type="button" className="artist-photo-remove" aria-label={`Удалить сохранённое фото ${index + 1}, ${title.toLowerCase()}`} onClick={() => { setRetained(current => ({ ...current, [key]: current[key].filter(value => value !== url) })); setErrors({}) }}><X size={14} /></Button>
               </div>)}
               {photos[key].map((item, index) => <div className="artist-photo-preview" key={item.url}>
                 <img src={item.url} alt={`${title}: ${item.file.name}`} />
-                <button type="button" className="artist-photo-remove" aria-label={`Удалить ${item.file.name}, ${title.toLowerCase()}, фото ${index + 1}`} onClick={() => removePhoto(key, item)}><X size={14} /></button>
+                <Button data-ui-plain type="button" className="artist-photo-remove" aria-label={`Удалить ${item.file.name}, ${title.toLowerCase()}, фото ${index + 1}`} onClick={() => removePhoto(key, item)}><X size={14} /></Button>
               </div>)}
             </div>
             <input id={`${key}-input`} type="file" multiple accept="image/jpeg,image/png,image/webp" className="artist-file-input" aria-label={`Выбрать ${title.toLowerCase()}`} aria-describedby={`${key}-hint${errors[key] ? ` ${key}-error` : ''}`} aria-invalid={Boolean(errors[key])} onChange={event => { addPhotos(key, Array.from(event.target.files ?? [])); event.target.value = '' }} />
-            <button type="button" className="artist-upload-button" aria-label={`Добавить ${title.toLowerCase()}`} onClick={() => document.getElementById(`${key}-input`).click()}><ImagePlus size={19} />Добавить фотографии</button>
+            <Button data-ui-plain type="button" className="artist-upload-button" aria-label={`Добавить ${title.toLowerCase()}`} onClick={() => document.getElementById(`${key}-input`).click()}><ImagePlus size={19} />Добавить фотографии</Button>
             {errors[key] && <p id={`${key}-error`} className="form-error" role="alert">{errors[key]}</p>}
           </fieldset>)}
         </div>
         {errors.submit && <p className="form-error" role="alert">{errors.submit}</p>}
       </div>
-      <footer className="artist-form-actions"><span role="status">{saving ? editing ? 'Сохраняем изменения…' : 'Создаём исполнителя…' : ''}</span><button type="button" className="artist-cancel-button" disabled={saving} onClick={close}>Отмена</button><button type="submit" className="primary-button" disabled={saving}>{saving ? 'Сохранение…' : editing ? 'Сохранить изменения' : 'Создать исполнителя'}</button></footer>
+      <footer className="artist-form-actions"><span role="status">{saving ? editing ? 'Сохраняем изменения…' : 'Создаём исполнителя…' : ''}</span><Button data-ui-plain type="button" className="artist-cancel-button" isDisabled={saving} onClick={close}>Отмена</Button><Button data-ui-plain type="submit" className="primary-button" isDisabled={saving}>{saving ? 'Сохранение…' : editing ? 'Сохранить изменения' : 'Создать исполнителя'}</Button></footer>
     </form>
-  </dialog>
+  </ModalContent>
+  </Modal>
 }
