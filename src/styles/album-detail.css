@@ -1,0 +1,177 @@
+.album-banner {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: end;
+  min-height: clamp(280px, 22vw, 390px);
+  background: #192b25;
+  color: #fff;
+}
+
+.album-banner .album-banner-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  clip-path: inset(0);
+  pointer-events: none;
+}
+
+.album-banner-photo img {
+  filter: blur(7px) brightness(.46);
+  transform: scale(1.05);
+}
+
+.album-banner-inner {
+  display: flex;
+  align-items: end;
+  gap: clamp(16px, 2vw, 30px);
+  width: min(100%, 1224px);
+  margin-inline: auto;
+  padding-inline: clamp(18px, 3vw, 28px);
+}
+
+.album-cover,
+.album-track-cover {
+  display: grid;
+  place-items: center;
+  flex: none;
+  overflow: hidden;
+  aspect-ratio: 1;
+  background: #31463d;
+  color: #e3ebe5;
+}
+
+.album-cover {
+  position: relative;
+  width: clamp(104px, 12vw, 170px);
+  margin-bottom: -28px;
+  border: 5px solid var(--paper, #fff);
+  border-radius: 12px;
+}
+
+.album-cover .album-cover-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.album-cover > svg {
+  width: 44%;
+  height: auto;
+}
+
+.album-cover .artist-photo,
+.album-track-cover .artist-photo {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.album-heading {
+  min-width: 0;
+  padding-bottom: 24px;
+  overflow-wrap: anywhere;
+}
+
+.album-heading a {
+  display: inline;
+  color: inherit;
+  font-size: clamp(16px, 2vw, 26px);
+}
+
+.album-heading h1 {
+  margin: 8px 0 0;
+  color: inherit;
+  font-size: clamp(26px, 3.4vw, 46px);
+  font-weight: 400;
+  line-height: 1.12;
+}
+
+.page-container.album-tracks {
+  max-width: 1148px;
+  min-height: 0;
+  padding-top: 60px;
+}
+
+.album-tracks h2 {
+  margin: 0 0 16px;
+  font-size: 18px;
+}
+
+.album-tracks ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.album-tracks li + li {
+  border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.album-track,
+.album-card {
+  color: inherit;
+}
+
+.album-track {
+  display: flex;
+  min-height: 68px;
+  padding: 10px 12px;
+  gap: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.album-track-cover {
+  width: 44px;
+  border-radius: 5px;
+}
+
+.album-card {
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.album-card-cover {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+}
+
+.song-album-cards {
+  display: grid;
+  gap: 8px;
+}
+
+.album-card .artist-card-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.album-track:hover,
+.album-card:hover {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+
+@media (max-width: 620px) {
+  .album-banner {
+    min-height: 230px;
+  }
+
+  .album-heading {
+    padding-bottom: 14px;
+  }
+
+  .album-track {
+    padding-inline: 0;
+  }
+}

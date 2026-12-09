@@ -38,3 +38,10 @@ test('Создание и редактирование передают musicLin
     }
   } finally { globalThis.fetch = originalFetch }
 })
+
+test('Spotify появляется среди ссылок только при корректном адресе', () => {
+  const valid = 'https://open.spotify.com/track/123'
+  assert.deepEqual(getMusicServiceLinks({ musicLinks: { spotify: valid } }), [{ key: 'spotify', label: 'Spotify', url: valid }])
+  assert.deepEqual(getMusicServiceLinks({ musicLinks: { spotify: 'https://open.spotify.com.example/track/123' } }), [])
+  assert.deepEqual(getMusicServiceLinks({ musicLinks: {} }), [])
+})

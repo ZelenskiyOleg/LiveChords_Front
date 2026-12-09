@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Button, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, Input, Kbd, Link, Listbox, ListboxItem, Navbar } from '@heroui/react'
+import { Avatar, Button, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, Input, Link, Listbox, ListboxItem, Navbar } from '@heroui/react'
 import { flushSync } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ChevronDown, CircleHelp, Menu, Moon, Search, Sun, UserRound, X } from 'lucide-react'
+import { ChevronDown, Menu, Moon, Sun, UserRound, X } from 'lucide-react'
 import usePublic from '../api/usePublic.js'
 import { catalogPath } from '../api/public.js'
 import useAuth from '../api/useAuth.js'
@@ -13,6 +13,7 @@ const themeKey = 'livechords.theme'
 const menuGroups = [
   { label: 'Песни', links: [
     { to: '/musics', label: 'Каталог песен' },
+    { to: '/favorites', label: 'Избранное' },
     { to: '/artists', label: 'Исполнители' },
   ] },
   { label: 'Ещё', links: [
@@ -33,10 +34,9 @@ export default function SiteHeader() {
   const [open, setOpen] = useState(false)
   const [activeMenu, setActiveMenu] = useState(null)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [searchOpen, setSearchOpen] = useState(false)
   const headerRef = useRef(null)
   const menuPopoverRef = useRef(null)
-  const searchButtonRef = useRef(null)
+  const menuHoverTimer = useRef(null)
   const inputRef = useRef(null)
   const navigate = useNavigate()
   const location = useLocation()
@@ -46,7 +46,6 @@ export default function SiteHeader() {
     setPreviousLocation(location)
     setActiveMenu(null)
     setMobileOpen(false)
-    setSearchOpen(false)
     setOpen(false)
   }
 
@@ -57,35 +56,25 @@ export default function SiteHeader() {
   }, [darkTheme])
 
   useEffect(() => {
-    if (!searchOpen) return
-    const delay = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 280
-    const timer = setTimeout(() => inputRef.current?.focus(), delay)
-    return () => clearTimeout(timer)
-  }, [searchOpen])
-
-  useEffect(() => {
     const onKeyDown = (event) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault()
-        setSearchOpen(true)
+        setOpen(true)
         inputRef.current?.focus()
       }
-      if (event.key === 'Escape' && activeMenu === null && (mobileOpen || searchOpen)) {
+      if (event.key === 'Escape' && activeMenu === null && (mobileOpen || open)) {
         event.preventDefault()
         event.stopPropagation()
         setActiveMenu(null)
         setMobileOpen(false)
-        setSearchOpen(false)
         setOpen(false)
-        if (searchOpen) searchButtonRef.current?.focus()
-        else if (mobileOpen) headerRef.current?.querySelector('.liveset-mobile-toggle')?.focus()
+        if (mobileOpen) headerRef.current?.querySelector('.liveset-mobile-toggle')?.focus()
       }
     }
     const onPointerDown = (event) => {
       if (!headerRef.current?.contains(event.target) && !menuPopoverRef.current?.contains(event.target)) {
         setActiveMenu(null)
         setMobileOpen(false)
-        setSearchOpen(false)
         setOpen(false)
       }
     }
@@ -95,7 +84,21 @@ export default function SiteHeader() {
       window.removeEventListener('keydown', onKeyDown, true)
       document.removeEventListener('pointerdown', onPointerDown)
     }
-  }, [activeMenu, mobileOpen, searchOpen])
+  }, [activeMenu, mobileOpen, open])
+
+  useEffect(() => () => clearTimeout(menuHoverTimer.current), [])
+
+  function hoverMenu(event, index, entering) {
+    if (event.pointerType !== 'mouse' || !window.matchMedia('(any-hover: hover)').matches) return
+    clearTimeout(menuHoverTimer.current)
+    if (entering) {
+      setActiveMenu(index)
+    } else {
+      menuHoverTimer.current = setTimeout(() => {
+        setActiveMenu(current => current === index ? null : current)
+      }, 120)
+    }
+  }
 
   const needle = query.trim()
   const songState = usePublic(open && needle ? catalogPath("songs", { q: needle, limit: 5 }) : null, 250)
@@ -119,7 +122,7 @@ export default function SiteHeader() {
   const submit = (event) => {
     event.preventDefault()
     setOpen(false)
-    navigate(`/search?q=${encodeURIComponent(query.trim())}`)
+    if (needle) navigate(`/search?q=${encodeURIComponent(needle)}`)
   }
 
   return (
@@ -133,7 +136,7 @@ export default function SiteHeader() {
       maxWidth="full"
       shouldHideOnScroll
     >
-        <Button className="liveset-mobile-toggle" variant="light" isIconOnly aria-label={mobileOpen ? 'Закрыть меню' : 'Открыть меню'} aria-expanded={mobileOpen} aria-controls="liveset-navigation" onPress={() => { setMobileOpen(!mobileOpen); setSearchOpen(false) }}>
+        <Button className="liveset-mobile-toggle" variant="light" isIconOnly aria-label={mobileOpen ? 'Закрыть меню' : 'Открыть меню'} aria-expanded={mobileOpen} aria-controls="liveset-navigation" onPress={() => { setMobileOpen(!mobileOpen); setOpen(false) }}>
           {mobileOpen ? <X size={22} /> : <Menu size={22} />}
         </Button>
         <Link className="liveset-brand" aria-label="LiveChords — главная" href="/">
@@ -142,7 +145,9 @@ export default function SiteHeader() {
 
         <nav id="liveset-navigation" className={`liveset-navigation${mobileOpen ? ' is-open' : ''}`} aria-label="Разделы сайта">
           {menuGroups.map((group, index) => (
-            <div className="liveset-menu-group" key={group.label}>
+            <div className="liveset-menu-group" key={group.label}
+              onPointerEnter={event => hoverMenu(event, index, true)}
+              onPointerLeave={event => hoverMenu(event, index, false)}>
               <Dropdown
                 isOpen={activeMenu === index}
                 onOpenChange={isOpen => setActiveMenu(current => isOpen ? index : current === index ? null : current)}
@@ -165,13 +170,42 @@ export default function SiteHeader() {
         </nav>
 
         <div className="liveset-header-actions">
+          <form className="global-search" role="search" onSubmit={submit} onBlur={event => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+          }}>
+            <Input
+              ref={inputRef}
+              name="q"
+              aria-label="Поиск песен, исполнителей и текстов"
+              placeholder="Поиск"
+              value={query}
+              onValueChange={value => { setQuery(value); setOpen(true) }}
+              onFocus={() => setOpen(true)}
+              classNames={{ base: 'header-search-field', inputWrapper: 'catalog-search-frame' }}
+            />
+            {open && needle && (
+              matches.length ? (
+                <Listbox id="search-suggestions" className="search-suggestions" aria-label="Подсказки поиска">
+                  {matches.map(match => (
+                    <ListboxItem key={match.to} href={match.to} textValue={match.title}>
+                      {match.title} <span>{match.note}</span>
+                    </ListboxItem>
+                  ))}
+                </Listbox>
+              ) : (
+                <div className="search-suggestions" role="status">
+                  <span className="suggestion-empty">{songState.loading || artistState.loading ? 'Загрузка…' : songState.error || artistState.error ? 'Поиск недоступен. Повторите запрос.' : 'Ничего не найдено'}</span>
+                </div>
+              )
+            )}
+          </form>
           {session ? (
-            <Link className="liveset-account" href="/account" aria-label="Открыть профиль"><UserRound size={18} /><span>{session.displayName || session.email || 'Профиль'}</span></Link>
+            <Link className="liveset-profile shrink-0" href="/account" aria-label="Открыть профиль">
+              <Avatar className="shrink-0" name={session.displayName || session.email || undefined} size="sm" showFallback aria-hidden="true" />
+            </Link>
           ) : (
             <Button className="liveset-account" variant="light" aria-label="Войти в аккаунт" isDisabled={loading} onPress={() => login(`${window.location.pathname}${window.location.search}${window.location.hash}`)}><UserRound size={18} /><span>Войти</span></Button>
           )}
-          <Link className="liveset-help" href="/feedback"><CircleHelp size={18} /><span>Помощь</span></Link>
-          <Button ref={searchButtonRef} className="liveset-search-toggle" variant="light" isIconOnly aria-label={searchOpen ? 'Закрыть поиск' : 'Открыть поиск'} aria-expanded={searchOpen} aria-controls="liveset-search" onPress={() => { setSearchOpen(!searchOpen); setMobileOpen(false); setActiveMenu(null) }}>{searchOpen ? <X size={23} /> : <Search size={23} />}</Button>
           <Button
             className="liveset-theme-toggle"
             variant="light"
@@ -182,42 +216,7 @@ export default function SiteHeader() {
             {darkTheme ? <Sun size={21} aria-hidden="true" /> : <Moon size={21} aria-hidden="true" />}
           </Button>
         </div>
-        <div className={`liveset-search-panel${searchOpen ? ' is-open' : ''}`} id="liveset-search" aria-hidden={!searchOpen} inert={!searchOpen} onTransitionEnd={event => {
-          if (searchOpen && event.target === event.currentTarget && event.propertyName === 'opacity') inputRef.current?.focus()
-        }}>
-        <form className="global-search" role="search" onSubmit={submit} onBlur={event => {
-          if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
-        }}>
-          <Search size={18} aria-hidden="true" />
-          <Input
-            ref={inputRef}
-            name="q"
-            aria-label="Поиск песен, исполнителей и текстов"
-            placeholder="Песня, исполнитель или строка из текста"
-            value={query}
-            onValueChange={value => { setQuery(value); setOpen(true) }}
-            onFocus={() => setOpen(true)}
-            classNames={{ base: 'header-search-field', inputWrapper: 'catalog-search-frame' }}
-          />
-          <Kbd>⌘ K</Kbd>
-          {open && needle && (
-            matches.length ? (
-              <Listbox id="search-suggestions" className="search-suggestions" aria-label="Подсказки поиска">
-                {matches.map(match => (
-                  <ListboxItem key={match.to} href={match.to} textValue={match.title}>
-                    {match.title} <span>{match.note}</span>
-                  </ListboxItem>
-                ))}
-              </Listbox>
-            ) : (
-              <div className="search-suggestions" role="status">
-                <span className="suggestion-empty">{songState.loading || artistState.loading ? 'Загрузка…' : songState.error || artistState.error ? 'Поиск недоступен. Повторите запрос.' : 'Ничего не найдено'}</span>
-              </div>
-            )
-          )}
-        </form>
 
-        </div>
     </Navbar>
   )
 }

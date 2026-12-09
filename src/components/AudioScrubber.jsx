@@ -1,4 +1,6 @@
-import { Slider } from '@heroui/react'
+import { useEffect, useState } from 'react'
+import { Waveform } from './audio-ui/waveform/react'
+
 /*
 Адаптировано из https://github.com/elevenlabs/ui/blob/main/apps/www/registry/elevenlabs-ui/ui/waveform.tsx
 MIT License
@@ -23,13 +25,12 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
-import { useEffect, useRef, useState } from 'react'
 
 export default function AudioScrubber({ src, currentTime = 0, duration = 0, onSeek }) {
-  const canvasRef = useRef(null)
   const [data, setData] = useState([])
 
   useEffect(() => {
+    if (!src) return
     const controller = new AbortController()
     let context
     async function loadWaveform() {
@@ -65,42 +66,15 @@ export default function AudioScrubber({ src, currentTime = 0, duration = 0, onSe
 
   const progress = duration > 0 ? Math.max(0, Math.min(1, currentTime / duration)) : 0
 
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    function draw() {
-      const rect = canvas.getBoundingClientRect()
-      if (!rect.width || !rect.height) return
-      const dpr = window.devicePixelRatio || 1
-      canvas.width = Math.round(rect.width * dpr)
-      canvas.height = Math.round(rect.height * dpr)
-      const ctx = canvas.getContext('2d')
-      if (!ctx) return
-      ctx.scale(dpr, dpr)
-      const count = Math.floor(rect.width / 4)
-      ctx.fillStyle = getComputedStyle(canvas).color
-      for (let i = 0; i < count; i += 1) {
-        const value = data[Math.floor(i / count * data.length)] || 0
-        const height = Math.max(3, value * rect.height * 0.8)
-        ctx.globalAlpha = i / count <= progress ? 1 : 0.35
-        ctx.beginPath()
-        ctx.roundRect(i * 4, (rect.height - height) / 2, 2, height, 1)
-        ctx.fill()
-      }
-    }
-    const observer = new ResizeObserver(draw)
-    observer.observe(canvas)
-    draw()
-    return () => observer.disconnect()
-  }, [data, progress])
-
   return (
-    <div className="audio-scrubber">
-      <canvas ref={canvasRef} aria-hidden="true" />
-      <Slider className="audio-scrubber-slider" minValue={0} maxValue={duration || 1} step={0.1}
-        value={progress * duration} isDisabled={!duration} label="Позиция воспроизведения" classNames={{ labelWrapper: "sr-only" }}
-        getValueLabel={value => `${Math.floor(value)} из ${Math.floor(duration)} секунд`}
-        onChange={value => onSeek(value)} />
-    </div>
+    <Waveform.Root className="audio-scrubber" duration={duration || 1} disabled={!duration}
+      peaks={data} value={progress * duration} onValueChange={onSeek}>
+      <Waveform.Control className="audio-ui-waveform-control" aria-label="Позиция воспроизведения"
+        getAriaValueText={value => `${Math.floor(value)} из ${Math.floor(duration)} секунд`}>
+        <Waveform.Canvas className="audio-ui-waveform-canvas" data-ready={data.length > 0}
+          variant="mirror" barWidth={2} barGap={2} />
+        <Waveform.Playhead className="audio-ui-waveform-playhead" />
+      </Waveform.Control>
+    </Waveform.Root>
   )
 }

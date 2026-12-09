@@ -1,4 +1,4 @@
-import { Card, Link } from '@heroui/react'
+import { Button, Card, Link } from '@heroui/react'
 import ArtistPhoto from './ArtistPhoto.jsx'
 
 export function SectionHeading({ title, to = '/musics', linkLabel = 'Все' }) {
@@ -57,6 +57,21 @@ export function SongCard({ song }) {
 
 export function SongRow({ song, compact = false }) {
   return <Link className={`song-row${compact ? " song-row-compact" : ""}`} href={`/song/${song.id}`}>{song.coverUrl && <img className="song-thumb" src={song.coverUrl} alt="" loading="lazy" />}<span className="song-row-text"><b>{song.title}</b><small>{song.artistName ?? "Исполнитель не указан"}</small></span><span className="song-row-trailing"><small>{song.musicalKey ?? "—"}</small><PlayIcon /></span></Link>
+}
+
+export function CatalogViewSwitch({ view, onChange }) {
+  return (
+    <div className="catalog-tools">
+      <div className="view-switch" role="group" aria-label="Вид списка песен">
+        <Button data-ui-plain type="button" className={view === 'list' ? 'active' : ''} aria-pressed={view === 'list'} onPress={() => onChange('list')}>
+          Список
+        </Button>
+        <Button data-ui-plain type="button" className={view === 'grid' ? 'active' : ''} aria-pressed={view === 'grid'} onPress={() => onChange('grid')}>
+          Сетка
+        </Button>
+      </div>
+    </div>
+  )
 }
 
 export function ArtistCard({ artist }) {

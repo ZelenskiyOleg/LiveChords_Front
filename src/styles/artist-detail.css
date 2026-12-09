@@ -27,8 +27,9 @@ main.artist-detail {
   display: grid;
   place-items: center;
   flex: none;
-  width: clamp(144px, 12vw, 200px);
-  aspect-ratio: 1;
+  --artist-portrait-size: clamp(144px, 12vw, 200px);
+  width: var(--artist-portrait-size);
+  height: var(--artist-portrait-size);
   margin-bottom: -32px;
   border: 6px solid var(--paper, #fff);
   border-radius: 50%;
@@ -76,7 +77,7 @@ main.artist-detail {
 
   .artist-portrait-placeholder {
     order: 1;
-    width: 112px;
+    --artist-portrait-size: 112px;
     margin-bottom: -24px;
     border-width: 4px;
   }

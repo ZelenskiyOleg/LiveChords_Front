@@ -1,19 +1,20 @@
-import { Select, SelectItem, Button, Input, Link } from '@heroui/react'
+import { Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Select, SelectItem, Button, Image, Input, Link, Listbox, ListboxItem, Modal, ModalBody, ModalContent, ModalHeader } from '@heroui/react'
 import { useRef, useState } from 'react'
 import usePublic from '../api/usePublic.js'
+import { useSongPlaybackEvents } from '../api/useSongEvents.js'
 import { catalogPath } from '../api/public.js'
-import { changeRelation, nextRelationOffset, relationTarget, relationsPath } from '../api/songRelations.js'
+import { changeRelation, loadOriginalSongPage, nextRelationOffset, relationTarget, relationsPath } from '../api/songRelations.js'
 import ApiState, { Pagination } from './ApiState.jsx'
-import { SongRow } from './library.jsx'
 import ArtistPhoto from './ArtistPhoto.jsx'
 import AudioScrubber from './AudioScrubber.jsx'
-import { Pause, Play } from 'lucide-react'
+import { MoreHorizontal, Pause, Pencil, Play, Trash2 } from 'lucide-react'
 import { pauseOtherAudio } from './audioPlayback.js'
 import { getMusicServiceLinks } from '../api/musicLinks.js'
 
 const labels = { cover: 'Кавер', translation: 'Перевод' }
 
-export default function SongRelations({ songId, session, onChange }) {
+export default function SongRelations({ song, artistPhotoUrl, session, eventContext, onChange }) {
+  const songId = song.id
   const [revision, setRevision] = useState(0)
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
@@ -21,9 +22,11 @@ export default function SongRelations({ songId, session, onChange }) {
   const [message, setMessage] = useState('')
   const [type, setType] = useState('cover')
   const [selected, setSelected] = useState(null)
+  const [formOpen, setFormOpen] = useState(false)
 
   async function mutate(method, target) {
     if (lock.current || !session?.canPrepare || !session.csrfToken) return
+    if (method === 'DELETE' && !session.isSuperAdmin) return
     lock.current = true
     setBusy(true)
     setError('')
@@ -33,7 +36,10 @@ export default function SongRelations({ songId, session, onChange }) {
       setRevision(value => value + 1)
       onChange?.()
       setMessage(method === 'PUT' ? 'Связь добавлена.' : 'Связь удалена.')
-      if (method === 'PUT') setSelected(null)
+      if (method === 'PUT') {
+        setSelected(null)
+        setFormOpen(false)
+      }
     } catch (cause) {
       setError(cause.message)
     } finally {
@@ -44,28 +50,46 @@ export default function SongRelations({ songId, session, onChange }) {
 
   const canEdit = Boolean(session?.canPrepare && session.csrfToken)
   return <section aria-label="Связанные песни">
-    <RelationList key={`originals-${revision}`} songId={songId} direction="originals" canEdit={canEdit} busy={busy} onDelete={target => mutate('DELETE', target)} />
-    <RelationList key={`versions-${revision}`} songId={songId} direction="versions" canEdit={canEdit} busy={busy} onDelete={target => mutate('DELETE', target)} />
+    <RelationList key={`originals-${revision}`} songId={songId} direction="originals" currentOriginal={!song.isCover && !song.isTranslation ? song : null} artistPhotoUrl={artistPhotoUrl} session={session} eventContext={eventContext} busy={busy} onDelete={target => mutate('DELETE', target)} />
+    <RelationList key={`versions-${revision}`} songId={songId} direction="versions" session={session} eventContext={eventContext} busy={busy} onDelete={target => mutate('DELETE', target)} />
     {message && <p role="status">{message}</p>}
-    {error && <p role="alert">{error}</p>}
-    {canEdit && <form onSubmit={event => { event.preventDefault(); if (selected) mutate('PUT', [songId, type, selected.id]) }}>
-      <fieldset disabled={busy}>
-        <legend>Добавить оригинал этой песни</legend>
-        <p>Текущая песня будет связана с выбранным оригиналом как кавер или перевод.</p>
-        <label>Тип связи <Select aria-label="Тип связи" selectedKeys={[type]} onChange={event => setType(event.target.value)}>
-          <SelectItem key="cover">Кавер</SelectItem><SelectItem key="translation">Перевод</SelectItem>
-        </Select></label>
-        <OriginalSearch selected={selected} onSelect={setSelected} busy={busy} />
-        <Button data-ui-plain type="submit" className="editor-outline-button" isDisabled={!selected || busy}>{busy ? 'Сохранение…' : 'Добавить связь'}</Button>
-      </fieldset>
-    </form>}
+    {!formOpen && error && <p role="alert">{error}</p>}
+    {canEdit && <>
+      <Button variant="light" size="sm" isIconOnly aria-label="Добавить оригинал этой песни"
+        onPress={() => { setError(''); setFormOpen(true) }}>
+        <Pencil size={16} aria-hidden="true" />
+      </Button>
+      <Modal isOpen={formOpen} onClose={() => setFormOpen(false)}
+        isDismissable={!busy} isKeyboardDismissDisabled={busy} hideCloseButton={busy} scrollBehavior="inside">
+        <ModalContent>
+          <ModalHeader>Добавить оригинал этой песни</ModalHeader>
+          <ModalBody>
+            <form onSubmit={event => { event.preventDefault(); if (selected) mutate('PUT', [songId, type, selected.id]) }}>
+              <fieldset disabled={busy} className="song-relation-form">
+                <Select label="Тип связи" isDisabled={busy} selectedKeys={[type]} onChange={event => { if (event.target.value) setType(event.target.value) }}>
+                  <SelectItem key="cover">Кавер</SelectItem><SelectItem key="translation">Перевод</SelectItem>
+                </Select>
+                <OriginalSearch selected={selected} onSelect={setSelected} busy={busy} />
+                {error && <p role="alert">{error}</p>}
+                <Button type="submit" color="primary" isLoading={busy} isDisabled={!selected || busy}>Добавить связь</Button>
+              </fieldset>
+            </form>
+          </ModalBody>
+        </ModalContent>
+      </Modal>
+    </>}
   </section>
 }
 
-function RelationList({ songId, direction, canEdit, busy, onDelete }) {
+function RelationList({ songId, direction, currentOriginal, artistPhotoUrl, session, eventContext, busy, onDelete }) {
   const [offset, setOffset] = useState(0)
   const state = usePublic(relationsPath(songId, offset))
   const items = state.data?.[direction]
+  const originalItem = currentOriginal && {
+    songId,
+    title: currentOriginal.title,
+    artistName: currentOriginal.artistName,
+  }
   const groups = direction === 'originals'
     ? [{ label: 'Оригинал', items: items ?? [] }]
     : [
@@ -74,41 +98,75 @@ function RelationList({ songId, direction, canEdit, busy, onDelete }) {
     ]
   return <div>
     <ApiState state={state} />
-    {groups.filter(group => group.items.length > 0).map(group => <section key={group.label} aria-label={group.label}>
+    {groups.filter(group => originalItem || group.items.length > 0).map(group => <section key={group.label} aria-label={group.label}>
       <h3>{group.label}</h3>
-      <div className="catalog-list song-relations-list">{group.items.map(item => <div key={`${item.type}-${item.songId}`}>
-        <RelationSong item={item} />
-        {canEdit && <Button data-ui-plain type="button" className="editor-outline-button" isDisabled={busy} aria-label={`Удалить связь: ${labels[item.type]} — ${item.title}`} onClick={() => onDelete(relationTarget(songId, direction, item))}>Удалить связь</Button>}
+      <div className="catalog-list song-relations-list">
+        {originalItem && <div>
+          <RelationSongRow
+            item={originalItem}
+            audioUrl={currentOriginal.audioUrl}
+            durationSeconds={currentOriginal.audioDurationSeconds}
+            serviceLinks={getMusicServiceLinks(currentOriginal)}
+            photoUrl={artistPhotoUrl}
+            session={session}
+            eventContext={eventContext}
+          />
+        </div>}
+        {group.items.map(item => <div key={`${item.type}-${item.songId}`}>
+        <RelationSong item={item} session={session} eventContext={eventContext} busy={busy} onDelete={() => onDelete(relationTarget(songId, direction, item))} />
       </div>)}</div>
     </section>)}
     {(offset > 0 || (items && nextRelationOffset(items, offset) !== null)) && <Pagination offset={offset} nextOffset={items ? nextRelationOffset(items, offset) : null} onChange={setOffset} loading={state.loading || busy} />}
   </div>
 }
 
-function RelationSong({ item }) {
+function RelationSong({ item, session, eventContext, busy, onDelete }) {
   const song = usePublic(`/api/songs/${encodeURIComponent(item.songId)}`)
   const artist = usePublic(item.artistId ? `/api/artists/${encodeURIComponent(item.artistId)}` : null)
   return <>
-    <RelationSongRow item={item} audioUrl={song.data?.audioUrl} durationSeconds={song.data?.audioDurationSeconds} serviceLinks={getMusicServiceLinks(song.data ?? {})} photoUrl={artist.data?.mainPhotoUrls?.[0]} />
+    <RelationSongRow item={item} session={session} eventContext={eventContext} busy={busy} onDelete={onDelete} audioUrl={song.data?.audioUrl} durationSeconds={song.data?.audioDurationSeconds} serviceLinks={getMusicServiceLinks(song.data ?? {})} photoUrl={artist.data?.mainPhotoUrls?.[0]} />
     {song.error && <ApiState state={song} />}
   </>
 }
 
-export function RelationSongRow({ item, audioUrl, durationSeconds, photoUrl, serviceLinks = [] }) {
+export function RelationSongRow({ item, audioUrl, durationSeconds, photoUrl, serviceLinks = [], session, eventContext, busy, onDelete }) {
   return <div className="song-relation-row">
     <Link className="song-row" href={`/song/${encodeURIComponent(item.songId)}`}>
       <ArtistPhoto src={photoUrl} className="song-relation-avatar" />
       <span className="song-row-text"><b>{item.title}</b>{item.artistName && <small>{item.artistName}</small>}</span>
     </Link>
-    {audioUrl && <RelationAudio key={audioUrl} src={audioUrl} title={item.title} durationSeconds={durationSeconds} />}
     {serviceLinks.length > 0 && <nav className="song-relation-services" aria-label={`Слушать «${item.title}» на сервисах`}>
-      {serviceLinks.map(link => <Link key={link.key} href={link.url} target="_blank" rel="noopener noreferrer" aria-label={`Открыть «${item.title}» — ${link.label} (новая вкладка)`}>{link.label}</Link>)}
+      {serviceLinks.map(link => <Link className={`song-service-icon song-service-icon--${link.key}`} key={link.key} href={link.url} target="_blank" rel="noopener noreferrer" title={link.label} aria-label={`Открыть «${item.title}» — ${link.label} (новая вкладка)`}>
+        <svg width="22" height="22" aria-hidden="true"><use href={`/music-services.svg?v=2#${link.key}`} /></svg>
+      </Link>)}
     </nav>}
+    {audioUrl && <RelationAudio key={audioUrl} songId={item.songId} eventContext={eventContext} src={audioUrl} title={item.title} durationSeconds={durationSeconds} />}
+    {session?.isSuperAdmin && session.canPrepare && session.csrfToken && onDelete && <RelationMenu item={item} busy={busy} onDelete={onDelete} />}
   </div>
 }
 
-function RelationAudio({ src, title, durationSeconds }) {
+function RelationMenu({ item, busy, onDelete }) {
+  return <Dropdown placement="bottom-end" classNames={{ content: 'song-relation-menu-panel' }}>
+    <DropdownTrigger>
+      <Button data-ui-plain isIconOnly isDisabled={busy} className="song-relation-menu-trigger" aria-label={`Действия с версией «${item.title}»`}>
+        <MoreHorizontal size={20} aria-hidden="true" />
+      </Button>
+    </DropdownTrigger>
+    <DropdownMenu aria-label="Действия со связью" onAction={onDelete}>
+      <DropdownItem key="delete" startContent={<Trash2 size={16} aria-hidden="true" />}
+        aria-label={`Удалить связь: ${labels[item.type]} — ${item.title}`}>Удалить связь</DropdownItem>
+    </DropdownMenu>
+  </Dropdown>
+}
+
+function RelationAudio({ src, title, durationSeconds, songId, eventContext }) {
   const audioRef = useRef(null)
+  useSongPlaybackEvents({
+    songId, durationSeconds, audioRef,
+    reportEvent: eventContext?.reportEvent,
+    getVisitId: () => eventContext?.visitId,
+  })
+  const [started, setStarted] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
@@ -119,6 +177,7 @@ function RelationAudio({ src, title, durationSeconds }) {
     const audio = audioRef.current
     if (!audio) return
     if (!audio.paused) { audio.pause(); return }
+    setStarted(true)
     setError(false)
     try { await audio.play() } catch { setError(true) }
   }
@@ -135,7 +194,7 @@ function RelationAudio({ src, title, durationSeconds }) {
       <Button data-ui-plain type="button" onClick={toggleAudio} aria-label={playing ? 'Приостановить аудио' : 'Воспроизвести аудио'}>
         {playing ? <Pause size={16} /> : <Play size={16} />}
       </Button>
-      <AudioScrubber src={src} currentTime={currentTime} duration={effectiveDuration} onSeek={time => {
+      <AudioScrubber src={started ? src : null} currentTime={currentTime} duration={effectiveDuration} onSeek={time => {
         if (audioRef.current) audioRef.current.currentTime = time
         setCurrentTime(time)
       }} />
@@ -149,17 +208,54 @@ export function OriginalSearch({ selected, onSelect, busy }) {
   const [query, setQuery] = useState('')
   const [offset, setOffset] = useState(0)
   const q = query.trim()
-  const state = usePublic(q ? catalogPath('songs', { q, offset }) : null, 300)
-  return <div>
-    <div className="editor-metadata" style={{ display: 'block' }}><label>Поиск опубликованной песни-оригинала <Input classNames={{ inputWrapper: "ui-field-frame" }} placeholder="Введите название песни или исполнителя" type="search" value={query} onChange={event => { setQuery(event.target.value); setOffset(0) }} /></label></div>
-    {selected && <p role="status">Выбран оригинал: {selected.title}{selected.artistName ? ` — ${selected.artistName}` : ''}</p>}
+  const state = usePublic(q ? catalogPath('songs', { q, offset }) : null, 300, loadOriginalSongPage)
+  const songs = state.data?.items ?? []
+  return <div className="original-song-search">
+    <Input
+      aria-label="Поиск опубликованной песни-оригинала"
+      placeholder="Введите название песни или исполнителя"
+      variant="bordered"
+      type="search"
+      value={query}
+      isDisabled={busy}
+      onValueChange={value => { setQuery(value); setOffset(0) }}
+    />
     {q && <>
-      <ApiState state={state} empty={Boolean(state.data) && !state.data.items.length} emptyText="Песни не найдены." />
-      <div className="catalog-list">{state.data?.items.map(song => <div key={song.id}>
-        <SongRow song={song} compact />
-        <Button data-ui-plain type="button" className="editor-outline-button" isDisabled={busy} aria-pressed={selected?.id === song.id} onClick={() => onSelect(song)}>Выбрать «{song.title}»</Button>
-      </div>)}</div>
+      <ApiState state={state} empty={Boolean(state.data) && !songs.length} emptyText="Песни не найдены." />
+      {songs.length > 0 && <Listbox
+        aria-label="Найденные песни"
+        className="original-song-results"
+        variant="flat"
+        selectionMode="single"
+        disallowEmptySelection
+        selectedKeys={selected && songs.some(song => song.id === selected.id) ? [selected.id] : []}
+        disabledKeys={busy ? songs.map(song => song.id) : []}
+        items={songs}
+        onSelectionChange={keys => {
+          const song = songs.find(item => keys.has(item.id))
+          if (song) onSelect(song)
+        }}
+      >
+        {song => {
+          const title = song.artistName ? `${song.title} — ${song.artistName}` : song.title
+          return <ListboxItem
+            key={song.id}
+            textValue={title}
+            startContent={song.coverUrl && <Image
+              src={song.coverUrl}
+              alt=""
+              width={32}
+              height={32}
+              className="original-song-cover"
+              radius="sm"
+            />}
+          >
+            <span className="original-song-result-title" title={title}>{title}</span>
+          </ListboxItem>
+        }}
+      </Listbox>}
       <Pagination offset={offset} nextOffset={state.data?.nextOffset} onChange={setOffset} loading={state.loading || busy} />
     </>}
+    {selected && <p role="status">Выбран оригинал: {selected.title}{selected.artistName ? ` — ${selected.artistName}` : ''}</p>}
   </div>
 }

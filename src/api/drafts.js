@@ -1,3 +1,4 @@
+import { validateAlbumCover } from './albums.js'
 /**
  * Поле контракта NewSong из /api/openapi.json.
  * @typedef {Object} SongVideoFields
@@ -28,7 +29,7 @@ export function getSongVideoUrls(song) {
 function errorMessage(code, status, fallback) {
   const messages = {
     unauthenticated: 'Войдите в Live ID, чтобы управлять песнями.',
-    forbidden: 'Создавать, редактировать и удалять песни может только супер админ.',
+    forbidden: 'Недостаточно прав для этой операции.',
     admin_step_up_required: 'Для этой операции сервер требует подтверждение входа.',
     step_up_required: 'Для этой операции сервер требует подтверждение входа.',
     live_account_unavailable: 'Live ID временно недоступен.',
@@ -38,7 +39,7 @@ function errorMessage(code, status, fallback) {
     invalid_song: 'Проверьте название, язык и содержание песни.',
     cover_relations_exist: 'Нельзя снять признак кавера: у песни есть связи с оригиналами, в том числе недоступными. Сначала удалите связи кавера.',
     translation_relations_exist: 'Нельзя снять признак перевода: у песни есть связи с оригиналами, в том числе недоступными. Сначала удалите связи перевода.',
-    empty_performance: 'Добавьте текст или аккорды и включите секцию в структуру композиции.',
+    empty_performance: 'Заполните структуру композиции или добавьте секцию с текстом или аккордами в порядок исполнения.',
     invalid_song_metadata: 'Укажите название, язык и положительный темп, если он задан.',
     artist_id_required: 'Выберите исполнителя из каталога.',
     ambiguous_artist: 'Найдено несколько исполнителей с таким именем. Выберите нужного в списке.',
@@ -49,7 +50,7 @@ function errorMessage(code, status, fallback) {
   return messages[code] ?? `${fallback} (HTTP ${status}).`
 }
 
-async function request(path, { method = 'GET', csrfToken, body, fallback = 'Не удалось сохранить песню', importArchive = false, previewArchive = false } = {}) {
+export async function request(path, { method = 'GET', csrfToken, body, idempotencyKey, fallback = 'Не удалось сохранить песню', importArchive = false, previewArchive = false } = {}) {
   let response
   try {
     response = await fetch(path, {
@@ -59,12 +60,13 @@ async function request(path, { method = 'GET', csrfToken, body, fallback = 'Не
         Accept: 'application/json',
         ...(body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
         ...(csrfToken ? { 'X-CSRF-Token': csrfToken } : {}),
+        ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
       },
       ...(body ? { body: body instanceof FormData ? body : JSON.stringify(body) } : {}),
     })
   } catch {
     if (importArchive) throw new Error('Связь с сервером прервалась. Сервер мог продолжить обработку и сохранить песни. Проверьте каталог; повтор идентичного исходного ZIP использует журнал импорта.')
-    throw new Error('Не удалось связаться с сервером. Проверьте подключение и повторите попытку.')
+    throw Object.assign(new Error('Не удалось связаться с сервером. Проверьте подключение и повторите попытку.'), { network: true })
   }
   if (!response.ok) {
     let problem
@@ -125,10 +127,19 @@ export function createImportSubmission(send = importSongs) {
 }
 
 /** @param {SongVideoFields & Record<string, unknown>} proposal */
-export async function savePublishedSong(id, proposal, coverFile, audioFile, csrfToken, isNew) {
+export async function savePublishedSong(id, proposal, coverFile, audioFile, csrfToken, isNew, newAlbum) {
+  if (newAlbum && !isNew) throw new Error('Создать альбом можно только при публикации новой песни.')
+  if (newAlbum?.cover) {
+    const error = validateAlbumCover(newAlbum.cover)
+    if (error) throw new Error(error)
+  }
   const form = new FormData()
   const song = Array.isArray(proposal.videoUrls) ? { ...proposal, youtubeUrl: null } : proposal
   form.append('song', new Blob([JSON.stringify(song)], { type: 'application/json' }))
+  if (newAlbum) {
+    form.append('album', JSON.stringify(newAlbum.album))
+    if (newAlbum.cover) form.append('albumCover', newAlbum.cover)
+  }
   if (coverFile) form.append('cover', coverFile)
   if (audioFile) form.append('audio', audioFile)
   let response
@@ -140,7 +151,7 @@ export async function savePublishedSong(id, proposal, coverFile, audioFile, csrf
       body: form,
     })
   } catch {
-    throw new Error('Не удалось связаться с сервером. Проверьте подключение и повторите попытку.')
+    throw Object.assign(new Error('Не удалось связаться с сервером. Проверьте подключение и повторите попытку.'), { network: true })
   }
   if (!response.ok) {
     let problem
@@ -190,3 +201,12 @@ export async function loadImportAttachment(url, name) {
 export async function resolveImportArtist(name, csrfToken) {
   return request('/api/moderation/import-previews/artist', { method: 'POST', csrfToken, body: { name }, previewArchive: true, fallback: 'Не удалось определить исполнителя' })
 }
+
+// Версии черновика и песни не взаимозаменяемы.
+export const openMetadataDraft = (id, csrfToken) => request(`/api/moderation/songs/${encodeURIComponent(id)}/draft`, { method: 'POST', csrfToken })
+export const saveMetadataDraft = (id, body, csrfToken) => request(`/api/moderation/drafts/${encodeURIComponent(id)}`, { method: 'PUT', body, csrfToken })
+export const getMetadataDraft = id => request(`/api/moderation/drafts/${encodeURIComponent(id)}`)
+export const resetMetadataDraft = (id, version, csrfToken) => request(`/api/moderation/drafts/${encodeURIComponent(id)}/reset`, { method: 'POST', body: { version }, csrfToken })
+export const submitMetadataDraft = (id, body, csrfToken, idempotencyKey) => request(`/api/moderation/drafts/${encodeURIComponent(id)}/submissions`, { method: 'POST', body, csrfToken, idempotencyKey })
+export const compareMetadataSubmission = id => request(`/api/moderation/submissions/${encodeURIComponent(id)}/comparison`)
+export const approveMetadataSubmission = (id, body, csrfToken, idempotencyKey) => request(`/api/moderation/submissions/${encodeURIComponent(id)}/approve-correction`, { method: 'POST', body, csrfToken, idempotencyKey })

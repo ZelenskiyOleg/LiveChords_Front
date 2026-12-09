@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { changeRelation, relationTarget, relationsPath, nextRelationOffset } from './songRelations.js'
+import { changeRelation, loadOriginalSongPage, relationTarget, relationsPath, nextRelationOffset } from './songRelations.js'
 
 test('Направление удаления для обоих массивов', () => {
   const item = { songId: 'other', type: 'translation' }
@@ -13,6 +13,27 @@ test('Независимые страницы: короткая последня
   assert.equal(nextRelationOffset(Array(23), 0), null)
   assert.equal(nextRelationOffset(Array(24), 24), 48)
 })
+test('Поиск оригинала исключает каверы и переводы и сохраняет обложку и пагинацию', async () => {
+  const fetchBefore = globalThis.fetch
+  const path = '/api/songs?q=Орлы'
+  const original = { id: 'original', title: 'Орлы', coverUrl: '/cover' }
+  const signal = new AbortController().signal
+  try {
+    globalThis.fetch = async (url, options) => {
+      assert.equal(options.signal, signal)
+      if (url === path) return Response.json({
+        items: [original, { id: 'cover' }, { id: 'translation' }],
+        nextOffset: 24,
+      })
+      return Response.json({
+        isCover: url.endsWith('/cover'),
+        isTranslation: url.endsWith('/translation'),
+      })
+    }
+    assert.deepEqual(await loadOriginalSongPage(path, signal), { items: [original], nextOffset: 24 })
+  } finally { globalThis.fetch = fetchBefore }
+})
+
 test('PUT и DELETE передают сессию и CSRF без тела; 204 не читается', async () => {
   const original = globalThis.fetch
   try {
@@ -54,11 +75,11 @@ test('Карточка: посетителю доступны списки, уп
     const { createElement } = await import('react')
     const { renderToStaticMarkup } = await import('react-dom/server')
     for (const session of [null, { canPrepare: false, csrfToken: 't' }, { canPrepare: true }, ...['editor', 'moderator', 'super_admin'].map(role => ({ role, canPrepare: true, csrfToken: 't' }))]) {
-      const html = renderToStaticMarkup(createElement(SongRelations, { songId: 'current', session }))
+      const html = renderToStaticMarkup(createElement(SongRelations, { song: { id: 'current', isCover: true }, session }))
       assert.match(html, /Связанные песни/)
       assert.doesNotMatch(html, /<h[23]/)
       assert.match(html, /Загрузка/)
-      assert.equal(html.includes('Добавить связь'), Boolean(session?.canPrepare && session.csrfToken))
+      assert.equal(html.includes('Добавить оригинал этой песни'), Boolean(session?.canPrepare && session.csrfToken))
     }
   } finally { await server.close() }
 })
@@ -71,15 +92,15 @@ test('Строка связи: фото исполнителя, название
     const { createElement } = await import('react')
     const { renderToStaticMarkup } = await import('react-dom/server')
     const { MemoryRouter } = await import('react-router-dom')
-    const item = { songId: 'version', title: 'Песня', artistName: 'Исполнитель', languageName: 'Русский' }
+    const item = { songId: 'version', type: 'cover', title: 'Песня', artistName: 'Исполнитель', languageName: 'Русский' }
     const serviceLinks = [
       { key: 'yandexMusic', label: 'Яндекс Музыка', url: 'https://music.yandex.ru/album/1/track/2' },
       { key: 'appleMusic', label: 'Apple Music', url: 'https://music.apple.com/ru/song/123' },
       { key: 'youtube', label: 'YouTube', url: 'https://youtu.be/abc' },
       { key: 'vkMusic', label: 'VK Музыка', url: 'https://vk.com/music/album/1' },
     ]
-    const render = (audioUrl, links = serviceLinks) => renderToStaticMarkup(createElement(MemoryRouter, null,
-      createElement(RelationSongRow, { item, audioUrl, durationSeconds: 185, serviceLinks: links, photoUrl: '/artist-photo.jpg' })))
+    const render = (audioUrl, links = serviceLinks, session = null, busy = false) => renderToStaticMarkup(createElement(MemoryRouter, null,
+      createElement(RelationSongRow, { item, audioUrl, session, busy, onDelete: () => {}, durationSeconds: 185, serviceLinks: links, photoUrl: '/artist-photo.jpg' })))
     const html = render('/audio.mp3')
     assert.match(html, /artist-photo.jpg/)
     assert.match(html, /Песня/)
@@ -90,9 +111,21 @@ test('Строка связи: фото исполнителя, название
     assert.match(html, /Воспроизвести аудио/)
     assert.match(html, /3:05/)
     for (const link of serviceLinks) assert.ok(html.includes(`href="${link.url}" target="_blank" rel="noopener noreferrer"`))
+    for (const link of serviceLinks) {
+      assert.ok(html.includes(`href="/music-services.svg?v=2#${link.key}"`))
+      assert.ok(html.includes(`title="${link.label}"`))
+      assert.ok(!html.includes(`>${link.label}</a>`))
+    }
     assert.doesNotMatch(render(null, []), /song-relation-services/)
     assert.doesNotMatch(html, /Русский/)
     assert.doesNotMatch(render(null), /<audio/)
+    for (const session of [null, { canPrepare: true, csrfToken: 't' }, { isSuperAdmin: true, canPrepare: true }, { isSuperAdmin: true, canPrepare: false, csrfToken: 't' }]) {
+      assert.doesNotMatch(render(null, [], session), /song-relation-menu/)
+    }
+    const admin = { isSuperAdmin: true, canPrepare: true, csrfToken: 't' }
+    const adminHtml = render('/audio.mp3', serviceLinks, admin)
+    assert.match(adminHtml, /<button[^>]*aria-label="Действия с версией «Песня»"[^>]*aria-haspopup="true"[^>]*aria-expanded="false"/)
+    assert.match(render(null, [], admin, true), /<button[^>]*disabled=""[^>]*aria-label="Действия с версией/)
   } finally { await server.close() }
 })
 

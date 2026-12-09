@@ -42,7 +42,7 @@ export function displaySongDocument(song, source, original) {
 }
 
 // Контрольная точка записывается сразу после POST, до добавления связи.
-export async function saveCover({ pending, originalId, proposal, coverFile, audioFile, csrfToken, onSaved, relationType = 'cover' }) {
+export async function saveCover({ pending, originalId, proposal, coverFile, audioFile, newAlbum, csrfToken, onSaved, relationType = 'cover' }) {
   let checkpoint = pending
   if (!checkpoint) {
     const original = await getPublic(`/api/songs/${encodeURIComponent(originalId)}`)
@@ -54,7 +54,7 @@ export async function saveCover({ pending, originalId, proposal, coverFile, audi
       youtubeUrl: null, videoUrls: [],
       // Backend требует непустой документ; карточка читает актуальный оригинал.
       document: original.document,
-    }, coverFile, audioFile, csrfToken, true)
+    }, coverFile, audioFile, csrfToken, true, newAlbum)
     checkpoint = { songId: saved.id, originalId, relationType }
     onSaved(checkpoint)
   }
@@ -68,6 +68,7 @@ function documentContent(document) {
   const sections = document.sections ?? []
   return {
     schemaVersion: document.schemaVersion,
+    structureText: document.structureText?.trim() ? document.structureText : '',
     sections: sections.map(section => ({ label: section.label, lines: section.lines.map(line => ({ text: line.text, chords: line.chords })) })),
     performanceOrder: document.performanceOrder.map(item => sections.findIndex(section => section.id === item.sectionId)),
   }
