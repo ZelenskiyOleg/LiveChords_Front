@@ -3,6 +3,7 @@ import { useState } from "react"
 import usePublic from "../api/usePublic.js"
 import { catalogPath } from "../api/public.js"
 import ApiState, { Pagination } from "../components/ApiState.jsx"
+import { useCatalogPagination } from "../seo/pagination.js"
 import { useParams } from "react-router-dom"
 import { SongRow } from "../components/library.jsx"
 import ArtistPhoto from "../components/ArtistPhoto.jsx"
@@ -14,7 +15,7 @@ export default function ArtistDetail() {
   return <Artist key={id} id={id} />
 }
 function Artist({ id }) {
-  const [offset, setOffset] = useState(0)
+  const { offset } = useCatalogPagination()
   const [editing, setEditing] = useState(false)
   const [saved, setSaved] = useState(false)
   const { session, error: authError } = useAuth()
@@ -37,6 +38,6 @@ function Artist({ id }) {
     <section className="library-section" aria-labelledby="artist-songs-heading"><div className="section-heading"><h2 id="artist-songs-heading">Песни исполнителя <span className="artist-song-count">{state.data.songCount}</span></h2><Link href="/musics">Весь каталог</Link></div>
     <ApiState state={songs} empty={Boolean(songs.data) && !songs.data.items.length} emptyText="Песни исполнителя пока не добавлены." />
     <div className="catalog-list">{songs.data?.items.map((song) => <SongRow key={song.id} song={song} />)}</div>
-    {songs.data && <Pagination offset={offset} nextOffset={songs.data.nextOffset} onChange={setOffset} loading={songs.loading} />}</section></div></>}
+    {songs.data && <Pagination offset={offset} nextOffset={songs.data.nextOffset} loading={songs.loading} />}</section></div></>}
   </main>
 }

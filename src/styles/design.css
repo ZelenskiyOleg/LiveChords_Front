@@ -217,7 +217,7 @@ button{color:inherit;cursor:pointer}
 .chord-line,.lyric-anchor-chords{display:flex;gap:.25em 1.25em;color:var(--sage);font-family:var(--font-family);font-weight:650;white-space:nowrap}
 .chord-line{flex-wrap:wrap}
 .lyric-anchor{position:relative}
-.lyric-anchor-chords{position:absolute;left:0;bottom:100%;line-height:1}
+.lyric-anchor-chords{position:absolute;left:0;bottom:100%;line-height:1;transform:translateX(var(--chord-shift,0px))}
 .lyric-section .lyric-chord-trigger{display:inline-flex;min-width:0;min-height:0;height:auto;padding:0;border:0;border-radius:3px;background:transparent;color:inherit;font:inherit;line-height:inherit;vertical-align:baseline;cursor:pointer}
 .lyric-chord-trigger:hover{text-decoration:underline}
 .lyric-line:empty{display:none}

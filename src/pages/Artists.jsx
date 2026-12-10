@@ -5,10 +5,11 @@ import { catalogPath } from "../api/public.js"
 import ArtistFormDialog from "../components/ArtistFormDialog.jsx"
 import useAuth from "../api/useAuth.js"
 import ApiState, { Pagination } from "../components/ApiState.jsx"
+import { useCatalogPagination } from "../seo/pagination.js"
 import { ArtistCard } from "../components/library.jsx"
 
 export default function Artists() {
-  const [offset, setOffset] = useState(0)
+  const { offset, resetPage } = useCatalogPagination()
   const [open, setOpen] = useState(false)
   const [created, setCreated] = useState(null)
   const state = usePublic(catalogPath("artists", { offset }))
@@ -19,7 +20,7 @@ export default function Artists() {
   function onCreated(artist) {
     setOpen(false)
     setCreated(artist)
-    setOffset(0)
+    if (offset > 0) resetPage()
     state.retry()
   }
 
@@ -39,7 +40,7 @@ export default function Artists() {
       {authError && !authLoading && <p className="form-error" role="alert">{authError}</p>}
       <ApiState state={state} empty={Boolean(state.data) && !artists.length} emptyText="Исполнители пока не добавлены." />
       <div className="artist-catalog">{artists.map((artist) => <ArtistCard key={artist.id} artist={artist} />)}</div>
-      {state.data && <Pagination offset={offset} nextOffset={state.data.nextOffset} onChange={setOffset} loading={state.loading} />}
+      {state.data && <Pagination offset={offset} nextOffset={state.data.nextOffset} loading={state.loading} />}
     </main>
   )
 }

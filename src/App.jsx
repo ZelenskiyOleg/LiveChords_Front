@@ -1,4 +1,4 @@
-import { HeroUIProvider } from '@heroui/react'
+import { HeroUIProvider, Link } from '@heroui/react'
 import { useEffect, useLayoutEffect } from 'react'
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import SiteHeader from './components/SiteHeader.jsx'
@@ -60,12 +60,11 @@ function SitePresence({ authLoading, csrfToken }) {
 export default function App() {
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
-  const searchPageQuery = pathname === '/search' ? search : ''
 
   useLayoutEffect(() => {
     window.history.scrollRestoration = 'manual'
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
-  }, [pathname, searchPageQuery])
+  }, [pathname, search])
 
   return (
     <HeroUIProvider navigate={navigate}>
@@ -90,6 +89,10 @@ export default function App() {
           <Route path="/rights" element={<Legal page="rights" />} />
           <Route path="/privacy" element={<Legal page="privacy" />} />
           <Route path="/terms" element={<Legal page="terms" />} />
+          <Route path="*" element={<main className="page-container">
+            <h1>Страница не найдена</h1>
+            <Link href="/musics">Открыть каталог песен</Link>
+          </main>} />
         </Routes>
         <SiteFooter />
       </SongPlayback>

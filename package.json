@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --ssr src/entry-server.jsx --outDir dist-ssr",
+    "start": "node dist-ssr/entry-server.js",
     "deploy": "sh deploy/deploy.sh",
     "lint": "oxlint",
     "preview": "vite preview"

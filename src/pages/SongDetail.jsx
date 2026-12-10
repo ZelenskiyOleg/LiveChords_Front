@@ -1,5 +1,5 @@
 import { Select, SelectItem, Button, Link, Image, Spinner, Popover, PopoverTrigger, PopoverContent, Slider, Tooltip, Divider, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem } from '@heroui/react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
@@ -188,13 +188,13 @@ function ChordPopover({ symbol, notation }) {
   )
 }
 
-function lyricsWithChords(text, chords, notation) {
+function lyricsWithChords(text, chords, chordSteps, notation) {
   const graphemes = Array.from(segmenter.segment(text))
   const chordsByPosition = new Map()
   for (const chord of chords) {
     const position = Math.min(chord.position, graphemes.length)
     const symbols = chordsByPosition.get(position) ?? []
-    symbols.push(chord.symbol)
+    symbols.push(transposeChord(chord.symbol, chordSteps, notation))
     chordsByPosition.set(position, symbols)
   }
 
@@ -223,6 +223,50 @@ function lyricsWithChords(text, chords, notation) {
   }
   if (word.length) parts.push(<span className="lyric-word" key="last-word">{word}</span>)
   return parts
+}
+
+function SongLyricText({ text, chords, chordSteps, notation, fade }) {
+  const textRef = useRef(null)
+
+  useLayoutEffect(() => {
+    if (!chords) return
+    const lyric = textRef.current
+    const groups = Array.from(lyric.querySelectorAll('.lyric-anchor-chords'))
+
+    function spaceChords() {
+      for (const group of groups) group.style.removeProperty('--chord-shift')
+      const gap = Number.parseFloat(getComputedStyle(lyric).fontSize) / 4
+      const positions = groups.map(group => group.getBoundingClientRect())
+      let rowTop
+      let nextLeft = 0
+
+      positions.forEach(({ top, left, width }, index) => {
+        if (top !== rowTop) {
+          rowTop = top
+          nextLeft = left
+        }
+        const placedLeft = Math.max(left, nextLeft)
+        if (placedLeft > left) groups[index].style.setProperty('--chord-shift', `${placedLeft - left}px`)
+        nextLeft = placedLeft + width + gap
+      })
+    }
+
+    spaceChords()
+    const resizeObserver = new ResizeObserver(spaceChords)
+    resizeObserver.observe(lyric)
+    for (const group of groups) resizeObserver.observe(group)
+    document.fonts.addEventListener('loadingdone', spaceChords)
+    return () => {
+      resizeObserver.disconnect()
+      document.fonts.removeEventListener('loadingdone', spaceChords)
+    }
+  }, [text, chords, chordSteps, notation])
+
+  return (
+    <motion.span ref={textRef} {...fade} className={chords ? 'lyric-text lyric-text-with-chords' : 'lyric-text'}>
+      {chords ? lyricsWithChords(text, chords, chordSteps, notation) : text}
+    </motion.span>
+  )
 }
 
 export default function SongDetail() {
@@ -759,22 +803,19 @@ function Song({ id, playback }) {
                 <span className="section-label">{section.label}{section.repeatCount > 1 && ` x${section.repeatCount}`}</span>
                 {section.lines.map((line, lineNumber) => {
                   const hasLyrics = Boolean(line.text.trim())
-                  const lineChords = showChords ? line.chords.map(chord => ({
-                    ...chord, symbol: transposeChord(chord.symbol, chordSteps, notation),
-                  })) : []
+                  const lineChords = showChords ? line.chords : []
 
                   return (
                     <div className="lyric-line" key={lineNumber}>
                       <AnimatePresence initial={false}>
                         {lineChords.length > 0 && (!showText || !hasLyrics) && (
                           <motion.span key="chords" {...lyricFade} className="chord-line">
-                            {lineChords.map(({ symbol }, index) => <ChordPopover key={index} symbol={symbol} notation={notation} />)}
+                            {lineChords.map(({ symbol }, index) => <ChordPopover key={index} symbol={transposeChord(symbol, chordSteps, notation)} notation={notation} />)}
                           </motion.span>
                         )}
                         {showText && (hasLyrics || !line.chords.length) && (
-                          <motion.span key="text" {...lyricFade} className={`lyric-text${lineChords.length ? ' lyric-text-with-chords' : ''}`}>
-                            {lineChords.length ? lyricsWithChords(line.text, lineChords, notation) : line.text}
-                          </motion.span>
+                          <SongLyricText key="text" text={line.text} chords={lineChords.length ? lineChords : null}
+                            chordSteps={chordSteps} notation={notation} fade={lyricFade} />
                         )}
                       </AnimatePresence>
                     </div>

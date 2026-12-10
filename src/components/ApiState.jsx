@@ -1,4 +1,6 @@
 import { Alert, Button, Spinner } from '@heroui/react'
+import { useLocation } from 'react-router-dom'
+import { catalogPageHref, pageSize } from '../seo/pagination.js'
 
 export default function ApiState({ state, empty = false, emptyText = 'Каталог пока пуст.' }) {
   if (state.loading) return <Spinner label="Загрузка…" size="sm" />
@@ -12,11 +14,19 @@ export default function ApiState({ state, empty = false, emptyText = 'Катал
 }
 
 export function Pagination({ offset, nextOffset, onChange, loading }) {
+  const { pathname } = useLocation()
+  const page = Math.floor(offset / pageSize) + 1
+  const previous = Math.max(0, offset - pageSize)
+  function buttonProps(target, disabled) {
+    return onChange || disabled
+      ? { type: 'button', isDisabled: disabled, onPress: () => onChange?.(target) }
+      : { as: 'a', href: catalogPageHref(pathname, Math.floor(target / pageSize) + 1) }
+  }
   return (
     <div className="pagination">
-      <Button data-ui-plain type="button" aria-label="Предыдущая страница" isDisabled={loading || offset === 0} onClick={() => onChange(Math.max(0, offset - 24))}>‹</Button>
-      <span>Страница {Math.floor(offset / 24) + 1}</span>
-      <Button data-ui-plain type="button" aria-label="Следующая страница" isDisabled={loading || nextOffset == null} onClick={() => onChange(nextOffset)}>›</Button>
+      <Button data-ui-plain aria-label="Предыдущая страница" {...buttonProps(previous, loading || offset === 0)}>‹</Button>
+      <span>Страница {page}</span>
+      <Button data-ui-plain aria-label="Следующая страница" {...buttonProps(nextOffset, loading || nextOffset == null)}>›</Button>
     </div>
   )
 }

@@ -2,7 +2,9 @@ import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode, isSsrBuild }) => ({
+  publicDir: isSsrBuild ? false : undefined,
+  ssr: isSsrBuild ? { noExternal: true } : undefined,
   server: {
     proxy: {
       '/api': {
