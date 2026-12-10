@@ -31,7 +31,7 @@ export default function FeaturedSlider({ songs }) {
       aria-roledescription="карусель"
       aria-label="Песни каталога"
     >
-      <Link className="featured-song" aria-live="polite" href={`/song/${song.id}`} key={song.id}>
+      <Link className="featured-song" aria-live="polite" href={`/song/${song.publicId ?? song.id}`} key={song.id}>
         {song.coverUrl && <img className="featured-cover" src={song.coverUrl} alt="" />}
         <span className="featured-shade" />
         <span className="featured-top">

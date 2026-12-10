@@ -104,7 +104,7 @@ export default function SiteHeader() {
   const songState = usePublic(open && needle ? catalogPath("songs", { q: needle, limit: 5 }) : null, 250)
   const artistState = usePublic(open && needle ? catalogPath("artists", { q: needle, limit: 3 }) : null, 250)
   const matches = [
-    ...(songState.data?.items ?? []).map((song) => ({ to: `/song/${song.id}`, title: song.title, note: song.artistName ?? "Исполнитель не указан" })),
+    ...(songState.data?.items ?? []).map((song) => ({ to: `/song/${song.publicId ?? song.id}`, title: song.title, note: song.artistName ?? "Исполнитель не указан" })),
     ...(artistState.data?.items ?? []).map((artist) => ({ to: `/artist/${artist.id}`, title: artist.name, note: "Исполнитель" })),
   ]
 

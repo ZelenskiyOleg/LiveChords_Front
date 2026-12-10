@@ -52,11 +52,11 @@ export function PlayIcon({ size = 14, filled = false }) {
 }
 
 export function SongCard({ song }) {
-  return <Link className="song-card" href={`/song/${song.id}`}><div className="cover-wrap" aria-hidden="true">{song.coverUrl && <img src={song.coverUrl} alt="" loading="lazy" />}<span className="cover-play"><PlayIcon size={18} /></span></div><b>{song.title}</b><small>{song.artistName ?? "Исполнитель не указан"}</small></Link>
+  return <Link className="song-card" href={`/song/${song.publicId ?? song.id}`}><div className="cover-wrap" aria-hidden="true">{song.coverUrl && <img src={song.coverUrl} alt="" loading="lazy" />}<span className="cover-play"><PlayIcon size={18} /></span></div><b>{song.title}</b><small>{song.artistName ?? "Исполнитель не указан"}</small></Link>
 }
 
 export function SongRow({ song, compact = false }) {
-  return <Link className={`song-row${compact ? " song-row-compact" : ""}`} href={`/song/${song.id}`}>{song.coverUrl && <img className="song-thumb" src={song.coverUrl} alt="" loading="lazy" />}<span className="song-row-text"><b>{song.title}</b><small>{song.artistName ?? "Исполнитель не указан"}</small></span><span className="song-row-trailing"><small>{song.musicalKey ?? "—"}</small><PlayIcon /></span></Link>
+  return <Link className={`song-row${compact ? " song-row-compact" : ""}`} href={`/song/${song.publicId ?? song.id}`}>{song.coverUrl && <img className="song-thumb" src={song.coverUrl} alt="" loading="lazy" />}<span className="song-row-text"><b>{song.title}</b><small>{song.artistName ?? "Исполнитель не указан"}</small></span><span className="song-row-trailing"><small>{song.musicalKey ?? "—"}</small><PlayIcon /></span></Link>
 }
 
 export function CatalogViewSwitch({ view, onChange }) {

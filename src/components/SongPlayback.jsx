@@ -109,7 +109,7 @@ export default function SongPlayback({ children }) {
         return <PlaybackAudio key={JSON.stringify([candidate.id, candidate.src])} track={candidate}
           reportEvent={reportEvent} getVisitId={() => originVisitId.current} audioRef={active ? audioRef : null} {...events} />
       })}
-      {track && songRoute?.params.id !== track.id && (
+      {track && songRoute?.params.id !== track.id && songRoute?.params.id !== String(track.publicId ?? track.id) && (
         <MiniPlayer key={track.src} track={track} playing={playing} currentTime={currentTime}
           duration={duration} error={error} onToggle={() => toggle(track)} onSeek={seek} />
       )}
@@ -144,7 +144,7 @@ function MiniPlayer({ track, playing, currentTime, duration, error, onToggle, on
           <Slider size="sm" aria-label="Позиция воспроизведения" minValue={0} maxValue={duration || 1}
             step={0.1} value={Math.min(currentTime, duration)} isDisabled={!duration} onChange={onSeek} />
           <div className="site-song-player-times"><span>{formatTime(currentTime)}</span><span>{formatTime(duration)}</span></div>
-          <Link href={`/song/${encodeURIComponent(track.id)}`} underline="hover" size="sm">Открыть песню</Link>
+          <Link href={`/song/${encodeURIComponent(track.publicId ?? track.id)}`} underline="hover" size="sm">Открыть песню</Link>
         </CardBody>
         {error && <p className="site-song-player-error" role="alert">Не удалось воспроизвести аудиозапись.</p>}
       </Card>

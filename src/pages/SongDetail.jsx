@@ -299,7 +299,7 @@ function SongReaction({ songId, reaction, label, activeTitle, Icon }) {
   )
 }
 
-function FavoriteButton({ songId, session, authLoading }) {
+function FavoriteButton({ songId, publicId, session, authLoading }) {
   const [isFavorite, setIsFavorite] = useState(null)
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [saving, setSaving] = useState(false)
@@ -324,7 +324,7 @@ function FavoriteButton({ songId, session, authLoading }) {
 
   async function toggleFavorite() {
     if (needsLogin) {
-      beginLogin(`/song/${encodeURIComponent(songId)}`)
+      beginLogin(`/song/${encodeURIComponent(publicId ?? songId)}`)
       return
     }
     setError(null)
@@ -362,11 +362,11 @@ function Song({ id, playback }) {
   const { session, authLoading, reportEvent, setPreparedTrack } = playback
   const state = usePublic(`/api/songs/${encodeURIComponent(id)}`)
   const song = state.data
-  const { audioUrl, audioDurationSeconds, coverUrl, title, isCover, isTranslation } = song ?? {}
-  const visitId = useSongView(id, Boolean(song), reportEvent)
+  const { id: songId, publicId, audioUrl, audioDurationSeconds, coverUrl, title, isCover, isTranslation } = song ?? {}
+  const visitId = useSongView(songId, Boolean(song), reportEvent)
   const audioTrack = useMemo(() => audioUrl ? {
-    id, title, coverUrl, src: audioUrl, durationSeconds: audioDurationSeconds, preload: !isCover && !isTranslation,
-  } : null, [id, title, coverUrl, audioUrl, audioDurationSeconds, isCover, isTranslation])
+    id: songId, publicId, title, coverUrl, src: audioUrl, durationSeconds: audioDurationSeconds, preload: !isCover && !isTranslation,
+  } : null, [songId, publicId, title, coverUrl, audioUrl, audioDurationSeconds, isCover, isTranslation])
   useEffect(() => {
     if (!audioTrack?.preload) return
     setPreparedTrack(audioTrack)
@@ -493,7 +493,7 @@ function Song({ id, playback }) {
   const [showStructure, setShowStructure] = useState(false)
   const [contentTab, setContentTab] = useState('lyrics')
   const [instrument, setInstrument] = useState('Гитара')
-  const showAudio = playback.track?.id === id && playback.track.src === song?.audioUrl
+  const showAudio = playback.track?.id === songId && playback.track.src === song?.audioUrl
   const audioPlaying = showAudio && playback.playing
 
   function selectContentTab(tab) {
@@ -514,6 +514,7 @@ function Song({ id, playback }) {
   async function shareSong() {
     setShareStatus('')
     const url = new URL(window.location.href)
+    if (publicId) url.pathname = `/song/${publicId}`
     url.hash = ''
     if (navigator.share) {
       try {
@@ -578,8 +579,8 @@ function Song({ id, playback }) {
               ) : <span className="song-artist">{song.artistName ?? 'Исполнитель не указан'}</span>}
               <div className="song-overview-actions" role="group" aria-label="Действия с песней">
                 {playbackButton}
-                <SongReaction songId={id} reaction="like" label="Поставить лайк" activeTitle="Убрать лайк" Icon={ThumbsUp} />
-                <FavoriteButton key={session?.profileId ?? 'guest'} songId={id} session={session} authLoading={authLoading} />
+                <SongReaction songId={songId} reaction="like" label="Поставить лайк" activeTitle="Убрать лайк" Icon={ThumbsUp} />
+                <FavoriteButton key={session?.profileId ?? 'guest'} songId={songId} publicId={publicId} session={session} authLoading={authLoading} />
                 {musicServiceLinks.length > 0 && (
                   <Dropdown placement="bottom-start">
                     <DropdownTrigger>

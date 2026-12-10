@@ -25,6 +25,21 @@ test('Карточка песни получает уникальные мета
   assert.ok(!embedJson(song).includes('</script>'))
 })
 
+test('Ссылки по UUID и короткому коду указывают на одну каноническую страницу', async () => {
+  const song = { id: songId, publicId: 58301427, title: 'Песня' }
+  for (const id of [song.id, song.publicId]) {
+    const page = await resolvePage(url(`/song/${id}`), async path => {
+      assert.equal(path, `/api/songs/${id}`)
+      return song
+    })
+    assert.equal(page.status, 200)
+    assert.equal(page.canonical, `${siteOrigin}/song/${song.publicId}`)
+  }
+  assert.equal((await resolvePage(url('/song/58301428'), async () => null)).status, 404)
+  const result = await generateSitemap('/sitemaps/song-1.xml', async () => ({ items: [song] }))
+  assert.ok(result.includes(`<loc>${siteOrigin}/song/${song.publicId}</loc>`))
+})
+
 test('Каталог отдаёт отдельную страницу, а неверные номера возвращают 404', async () => {
   const read = async path => {
     assert.equal(path, catalogPath('songs', { offset: 24 }))

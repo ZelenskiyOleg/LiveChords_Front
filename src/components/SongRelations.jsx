@@ -131,7 +131,7 @@ function RelationSong({ item, session, eventContext, busy, onDelete }) {
 
 export function RelationSongRow({ item, audioUrl, durationSeconds, photoUrl, serviceLinks = [], session, eventContext, busy, onDelete }) {
   return <div className="song-relation-row">
-    <Link className="song-row" href={`/song/${encodeURIComponent(item.songId)}`}>
+    <Link className="song-row" href={`/song/${encodeURIComponent(item.publicId ?? item.songId)}`}>
       <ArtistPhoto src={photoUrl} className="song-relation-avatar" />
       <span className="song-row-text"><b>{item.title}</b>{item.artistName && <small>{item.artistName}</small>}</span>
     </Link>

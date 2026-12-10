@@ -44,7 +44,7 @@ export default function AlbumDetail() {
           <ol>
             {album.songs.map(song => (
               <li key={song.id}>
-                <Link className="album-track" href={`/song/${song.id}`}>
+                <Link className="album-track" href={`/song/${song.publicId ?? song.id}`}>
                   <span className="album-track-cover" aria-hidden="true">
                     {photo ? <ArtistPhoto src={photo} /> : <Disc3 size={22} strokeWidth={1} />}
                   </span>

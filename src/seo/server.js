@@ -71,6 +71,8 @@ function entityMetadata(kind, entity) {
   }
 }
 
+const songPublicId = /^[1-9]\d{7}$/
+
 const notFound = { status: 404, title: 'Страница не найдена', noindex: true }
 export const unavailable = { status: 503, title: 'Сервис временно недоступен', noindex: true }
 
@@ -80,7 +82,7 @@ export async function resolvePage(url, read) {
   const [, kind, id] = entityMatch ?? []
   const staticMetadata = Object.hasOwn(staticPages, pathname) ? staticPages[pathname] : null
   const isPrivate = privatePages.has(pathname)
-  if (!staticMetadata && !isPrivate && (!kind || !uuid.test(id))) return notFound
+  if (!staticMetadata && !isPrivate && (!kind || (!uuid.test(id) && !(kind === 'song' && songPublicId.test(id))))) return notFound
 
   const paginated = pathname === '/musics' || pathname === '/artists' || kind === 'artist'
   if (paginated && url.searchParams.getAll('page').length > 1) return notFound
@@ -100,10 +102,12 @@ export async function resolvePage(url, read) {
     return value
   }
 
+  let canonicalSongPath
   let metadata = staticMetadata ? { name: staticMetadata[0], title: staticMetadata[0], description: staticMetadata[1] } : null
   if (kind) {
     const entity = await load(`/api/${entityResources[kind]}/${id}`)
     if (!entity) return notFound
+    if (kind === 'song' && songPublicId.test(entity.publicId)) canonicalSongPath = `/song/${entity.publicId}`
     metadata = entityMetadata(kind, entity)
     if ((kind === 'song' || kind === 'album') && uuid.test(entity.artistId)) {
       await load(`/api/artists/${entity.artistId}`).catch(() => {})
@@ -129,7 +133,7 @@ export async function resolvePage(url, read) {
   }
 
   if (page > 1) metadata.title += ` — страница ${page}`
-  const canonical = absoluteUrl(canonicalPath)
+  const canonical = absoluteUrl(canonicalSongPath ?? canonicalPath)
   return { status: 200, data, canonical, pathname, kind, ...metadata }
 }
 
@@ -237,9 +241,10 @@ export async function generateSitemap(pathname, read) {
 
   for (let offset = start; offset < end; offset += sitemapApiLimit) {
     const { items, nextOffset } = await sitemapList(read, resource, offset, sitemapApiLimit)
-    for (const { id } of items) {
+    for (const { id, publicId } of items) {
       if (!uuid.test(id)) throw new Error(`Invalid ID for sitemap: ${resource}`)
-      urls.add(absoluteUrl(`/${kind}/${id.toLowerCase()}`))
+      const slug = kind === 'song' && songPublicId.test(publicId) ? publicId : id.toLowerCase()
+      urls.add(absoluteUrl(`/${kind}/${slug}`))
     }
     if (nextOffset == null) break
     if (nextOffset !== offset + sitemapApiLimit) throw new Error(`Invalid pagination for sitemap: ${resource}`)
