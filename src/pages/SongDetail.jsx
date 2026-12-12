@@ -493,7 +493,8 @@ function Song({ id, playback }) {
   const [showStructure, setShowStructure] = useState(false)
   const [contentTab, setContentTab] = useState('lyrics')
   const [instrument, setInstrument] = useState('Гитара')
-  const showAudio = playback.track?.id === songId && playback.track.src === song?.audioUrl
+  const activeTrack = playback.track
+  const showAudio = Boolean(audioTrack && activeTrack && activeTrack.id === songId && activeTrack.src === audioTrack.src)
   const audioPlaying = showAudio && playback.playing
 
   function selectContentTab(tab) {

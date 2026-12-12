@@ -29,7 +29,7 @@ function CatalogSkeleton({ artists = false }) {
 export function RecentSongs({ items = [] }) {
   if (!items.length) return null
   return <section className="home-catalog" aria-labelledby="new-songs-title">
-    <div className="home-catalog-heading"><h2 id="new-songs-title">Новые песни</h2><Link href="/musics">Все песни</Link></div>
+    <div className="home-catalog-heading"><h2 id="new-songs-title"><Link href="/musics">Новые песни</Link></h2><Link href="/musics">Все песни</Link></div>
     <div className="music-grid">{items.map(song => <MusicItem key={song.id} song={song} />)}</div>
   </section>
 }
@@ -43,16 +43,15 @@ export default function Home() {
   const albums = usePublic(catalogPath("albums", { limit: artistLimit }))
   const albumItems = albums.data?.items ?? []
   return <main className="page-container library-home">
-    <RecentSongs items={recent.data?.items ?? []} />
     <section className="home-catalog" aria-labelledby="catalog-title">
-      <div className="home-catalog-heading"><h1 id="catalog-title">Популярные песни</h1><Link href="/musics">Все песни</Link></div>
+      <div className="home-catalog-heading"><h1 id="catalog-title"><Link href="/musics">Популярные песни</Link></h1><Link href="/musics">Все песни</Link></div>
       {songs.loading ? <CatalogSkeleton /> : <>
         <ApiState state={songs} empty={Boolean(songs.data) && !items.length} />
         <div className="music-grid">{items.map((song) => <MusicItem key={song.id} song={song} />)}</div>
       </>}
     </section>
     <section className="home-catalog" aria-labelledby="popular-artists-title">
-      <div className="home-catalog-heading"><h2 id="popular-artists-title">Популярные артисты</h2><Link href="/artists">Все артисты</Link></div>
+      <div className="home-catalog-heading"><h2 id="popular-artists-title"><Link href="/artists">Популярные артисты</Link></h2><Link href="/artists">Все артисты</Link></div>
       {artists.loading ? <CatalogSkeleton artists /> : <>
         <ApiState state={artists} empty={Boolean(artists.data) && !artistItems.length} emptyText="Исполнители пока не добавлены." />
         <div className="home-artists-grid">{artistItems.map((artist) => <ArtistCard key={artist.id} artist={artist} />)}</div>
@@ -70,5 +69,6 @@ export default function Home() {
         ))}
       </div>
     </section>
+    <RecentSongs items={recent.data?.items ?? []} />
   </main>
 }

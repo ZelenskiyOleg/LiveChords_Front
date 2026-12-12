@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:mock": "vite --mode mock --host 127.0.0.1 --port 5173 --strictPort",
     "build": "vite build && vite build --ssr src/entry-server.jsx --outDir dist-ssr",
     "start": "node dist-ssr/entry-server.js",
     "deploy": "sh deploy/deploy.sh",
