@@ -1,0 +1,28 @@
+.rights-page { color: var(--ink); font-size: 17px; line-height: 1.48; }
+.rights-banner {
+  background: linear-gradient(90deg,#090f2c 40%,transparent 80%), url('../assets/rights.png') right 62% / 62% auto no-repeat #090f2c;
+  border-radius: 20px;
+  padding: clamp(30px,4vw,60px);
+  color: white;
+}
+.rights-banner h1 { font-size: clamp(28px,4vw,54px); font-weight: 800; letter-spacing: -.04em; line-height: 1.12; }
+.rights-banner p { max-width: 52%; margin-top: 16px; font-size: clamp(17px,1.5vw,20px); }
+.rights-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 5%; margin-top: 36px; align-items: start; }
+.rights-columns h2 { font-size: clamp(25px,2.4vw,32px); font-weight: 800; letter-spacing: -.035em; line-height: 1.2; }
+.rights-item { display: flex; gap: 16px; margin-top: 24px; }
+.rights-item svg { flex: none; box-sizing: content-box; padding: 11px; border-radius: 14px; color: var(--sage); background: var(--sage-light); }
+.rights-item h3 { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+.rights-item p, .rights-note, .rights-review { color: color-mix(in srgb,var(--ink) 70%,var(--muted-ink)); }
+.rights-review, .rights-note { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 16px; font-size: 16px; }
+.rights-letter { border-radius: 20px; padding: clamp(22px,2.6vw,36px); background: color-mix(in srgb,var(--sage-light) 60%,var(--surface)); }
+.rights-example { white-space: pre-line; margin-block: 20px; font-size: 16px; }
+.rights-letter .rights-copy { background: #1756df; color: white; font-size: 16px; font-weight: 600; padding: 0 20px; height: 44px; }
+.rights-letter [role=status]:not(:empty) { margin-top: 10px; }
+.rights-note a { display: inline; text-decoration: underline; text-underline-offset: 3px; color: inherit; }
+@media (max-width: 800px) {
+  .rights-columns { grid-template-columns: 1fr; gap: 26px; }
+  .rights-banner { padding: 24px 18px 34vw; background: linear-gradient(#090f2c 40%,transparent 80%),url('../assets/rights.png') center bottom / 100% auto no-repeat #090f2c; }
+  .rights-banner h1 { font-size: 7vw; }
+  .rights-banner p { max-width: none; }
+  .rights-item { gap: 12px; }
+}

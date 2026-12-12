@@ -1,6 +1,6 @@
 import { HeroUIProvider, Link } from '@heroui/react'
 import { useEffect, useLayoutEffect } from 'react'
-import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { Route, Routes, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import SiteHeader from './components/SiteHeader.jsx'
 import SiteFooter from './components/SiteFooter.jsx'
 import SongPlayback, { SongPlaybackConsumer } from './components/SongPlayback.jsx'
@@ -16,6 +16,7 @@ import Account from './pages/Account.jsx'
 import Search from './pages/Search.jsx'
 import About from './pages/About.jsx'
 import Feedback from './pages/Feedback.jsx'
+import Rights from './pages/Rights.jsx'
 import Legal from './pages/Legal.jsx'
 
 function SitePresence({ authLoading, csrfToken }) {
@@ -60,6 +61,7 @@ function SitePresence({ authLoading, csrfToken }) {
 export default function App() {
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
+  const isAbout = useMatch('/about')
 
   useLayoutEffect(() => {
     window.history.scrollRestoration = 'manual'
@@ -86,7 +88,7 @@ export default function App() {
           <Route path="/search" element={<Search />} />
           <Route path="/about" element={<About />} />
           <Route path="/feedback" element={<Feedback />} />
-          <Route path="/rights" element={<Legal page="rights" />} />
+          <Route path="/rights" element={<Rights />} />
           <Route path="/privacy" element={<Legal page="privacy" />} />
           <Route path="/terms" element={<Legal page="terms" />} />
           <Route path="*" element={<main className="page-container">
@@ -94,7 +96,7 @@ export default function App() {
             <Link href="/musics">Открыть каталог песен</Link>
           </main>} />
         </Routes>
-        <SiteFooter />
+        {!isAbout && <SiteFooter />}
       </SongPlayback>
     </HeroUIProvider>
   )
