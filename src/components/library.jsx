@@ -1,4 +1,4 @@
-import { Button, Card, Link } from '@heroui/react'
+import { Avatar, Button, Card, Link } from '@heroui/react'
 import ArtistPhoto from './ArtistPhoto.jsx'
 
 export function SectionHeading({ title, to = '/musics', linkLabel = 'Все' }) {
@@ -74,11 +74,20 @@ export function CatalogViewSwitch({ view, onChange }) {
   )
 }
 
-export function ArtistCard({ artist }) {
+const songPlural = new Intl.PluralRules('ru')
+const songForms = { one: 'песня', few: 'песни', many: 'песен', other: 'песен' }
+
+export function ArtistCard({ artist, compact = false }) {
+  const photo = artist.mainPhotoUrls?.[0]
+  const count = artist.songCount ?? 0
+  const noun = compact ? songForms[songPlural.select(count)] : 'песен'
   const path = `/artist/${artist.id}`
   const content = <>
-    <ArtistPhoto src={artist.mainPhotoUrls?.[0]} className="artist-list-photo" />
-    <span className="artist-card-text"><b>{artist.name}</b><small>{artist.songCount ?? 0} песен</small></span>
+    {compact && !photo
+      ? <Avatar className="artist-list-photo artist-initials" aria-hidden="true" name={artist.name}
+          getInitials={name => Array.from(name.trim()).slice(0, 2).join('').toUpperCase()} />
+      : <ArtistPhoto src={photo} className="artist-list-photo" />}
+    <span className="artist-card-text"><b>{artist.name}</b><small>{count} {noun}</small></span>
   </>
 
   return <Card shadow="none" className="home-artist-tile">

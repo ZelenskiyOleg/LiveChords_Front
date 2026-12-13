@@ -1,5 +1,5 @@
 import { HeroUIProvider, Link } from '@heroui/react'
-import { useEffect, useLayoutEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Route, Routes, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import SiteHeader from './components/SiteHeader.jsx'
 import SiteFooter from './components/SiteFooter.jsx'
@@ -63,10 +63,14 @@ export default function App() {
   const { pathname, search } = useLocation()
   const isAbout = useMatch('/about')
 
+  const page = pathname + search
+  const previousPage = useRef(page)
+
   useLayoutEffect(() => {
-    window.history.scrollRestoration = 'manual'
+    if (previousPage.current === page) return
+    previousPage.current = page
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
-  }, [pathname, search])
+  }, [page])
 
   return (
     <HeroUIProvider navigate={navigate}>

@@ -26,6 +26,26 @@
   </head>
   <body class="antialiased">
     <div id="root"></div>
+    <script>
+      // Восстанавливаем позицию по серверной разметке до запуска React.
+      const scrollKey = 'livechords.reloadScroll'
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(scrollKey))
+        sessionStorage.removeItem(scrollKey)
+        if (performance.getEntriesByType('navigation')[0]?.type === 'reload' &&
+            saved?.page === location.pathname + location.search && Number.isFinite(saved.top) &&
+            document.documentElement.scrollHeight >= saved.top + innerHeight) {
+          history.scrollRestoration = 'manual'
+          window.addEventListener('pageshow', () => { history.scrollRestoration = 'auto' }, { once: true })
+          window.scrollTo({ top: saved.top, behavior: 'instant' })
+        }
+      } catch { /* Если хранилище недоступно, позицию восстанавливает браузер. */ }
+      window.addEventListener('pagehide', () => {
+        try {
+          sessionStorage.setItem(scrollKey, JSON.stringify({ page: location.pathname + location.search, top: scrollY }))
+        } catch { /* Хранилище может быть недоступно. */ }
+      })
+    </script>
     <script type="module" src="/src/main.jsx"></script>
     <!-- React Bits — RotatingText
 MIT + Commons Clause License Condition v1.0
