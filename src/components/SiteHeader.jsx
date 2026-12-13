@@ -52,6 +52,8 @@ export default function SiteHeader() {
   useLayoutEffect(() => {
     document.documentElement.classList.toggle('dark', darkTheme)
     document.documentElement.classList.toggle('light', !darkTheme)
+    document.querySelector('meta[name="theme-color"]').content = darkTheme ? '#121a2a' : '#F4F8FF'
+    document.querySelector('meta[name="color-scheme"]').content = darkTheme ? 'dark' : 'light'
     try { localStorage.setItem(themeKey, darkTheme ? 'dark' : 'light') } catch { /* Хранилище может быть недоступно. */ }
   }, [darkTheme])
 

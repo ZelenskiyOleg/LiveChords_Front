@@ -1,7 +1,7 @@
 import { catalogPath } from '../api/public.js'
 import { catalogPage, catalogPageHref, pageSize } from './pagination.js'
 
-export const siteOrigin = 'https://n8n.ntcomp-cloud.ru'
+export const siteOrigin = 'https://livechords.ru'
 const siteTitle = 'LiveChords'
 const siteDescription = 'Песни, тексты и аккорды для музыкантов и команд поклонения.'
 const sitemapChunkSize = 1000
