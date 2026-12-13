@@ -124,10 +124,8 @@ export async function resolvePage(url, read) {
 
   if (pathname === '/') {
     const paths = [
-      '/api/songs/recent?limit=9&offset=0',
       catalogPath('songs', { limit: 9 }),
       catalogPath('artists', { limit: 12 }),
-      catalogPath('albums', { limit: 12 }),
     ]
     await Promise.all(paths.map(load))
   }

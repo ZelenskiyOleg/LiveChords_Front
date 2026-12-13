@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
-test('Главная: до загрузки данных новые песни скрыты, раздел альбомов под артистами', async () => {
+test('Главная показывает скелетоны только в разделах популярных песен и артистов до загрузки данных', async () => {
   const { createServer } = await import('vite')
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' })
   try {
@@ -10,40 +10,22 @@ test('Главная: до загрузки данных новые песни �
     const { renderToStaticMarkup } = await import('react-dom/server')
     const { MemoryRouter } = await import('react-router-dom')
     const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Home)))
-    const headings = [...html.matchAll(/<h[12][^>]*>(.*?)<\/h[12]>/g)].map(match => match[1].replace(/<[^>]+>/g, ''))
-    assert.match(html, /<h1 id="catalog-title"><a[^>]*href="\/musics"[^>]*>Популярные песни<\/a>/)
+    assert.match(html, /<video[^>]*src="\/wsora-202612132110\.webm"[^>]*aria-hidden="true"/)
+    assert.doesNotMatch(html, /<video[^>]*autoplay/i)
+    assert.match(html, /<h1[^>]*>Live<span class="liveset-brand-accent">Chords<\/span> для <span class="sr-only">Вашей команды<\/span>/)
+    assert.match(html, /class="text-rotate-sr-only">Вокалистов</)
+    assert.match(html, /Одна экосистема для прославления, медиа и служения/)
+    const headings = [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map(match => match[1].replace(/<[^>]+>/g, ''))
+    assert.match(html, /<h2 id="catalog-title"><a[^>]*href="\/musics"[^>]*>Популярные песни<\/a>/)
     assert.match(html, /<h2 id="popular-artists-title"><a[^>]*href="\/artists"[^>]*>Популярные артисты<\/a>/)
-    assert.deepEqual(headings, ['Популярные песни', 'Популярные артисты', 'Альбомы'])
-    assert.doesNotMatch(html, /new-songs-title|Пока нет данных о новых песнях/)
+    assert.deepEqual(headings, ['Популярные песни', 'Популярные артисты'])
+    const loadingSections = [...html.matchAll(/<section\b[^>]*aria-labelledby="([^"]+)"[^>]*>(.*?)<\/section>/g)]
+    assert.deepEqual(loadingSections.map(([, id, content]) => [id, /home-skeleton-image/.test(content)]), [
+      ['home-title', false], ['catalog-title', true], ['popular-artists-title', true],
+    ])
     assert.doesNotMatch(html, /Пока нет данных об альбомах/)
     assert.equal((html.match(/<h1/g) ?? []).length, 1)
     assert.doesNotMatch(html, /href="\/album\//)
     assert.match(html, /home-catalog-heading/)
-  } finally { await server.close() }
-})
-
-test('Новые песни: непустая выборка отображается существующими карточками в порядке API, пустая скрыта', async () => {
-  const { createServer } = await import('vite')
-  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' })
-  try {
-    const { default: Home, RecentSongs } = await server.ssrLoadModule('/src/pages/Home.jsx')
-    const { PublicData } = await server.ssrLoadModule('/src/api/publicData.js')
-    const { createElement } = await import('react')
-    const { renderToStaticMarkup } = await import('react-dom/server')
-    assert.equal(renderToStaticMarkup(createElement(RecentSongs, { items: [] })), '')
-    const items = [
-      { id: 'second', title: 'Вторая песня', artistName: 'Исполнитель', addedAt: '2026-12-04T10:00:00Z' },
-      { id: 'first', title: 'Первая песня', artistName: 'Другой исполнитель', addedAt: '2026-12-03T10:00:00Z' },
-    ]
-    const value = { '/api/songs/recent?limit=9&offset=0': { items } }
-    const html = renderToStaticMarkup(createElement(PublicData.Provider, { value }, createElement(Home)))
-    const sections = [...html.matchAll(/<section[^>]*aria-labelledby="([^"]+)"/g)].map(match => match[1])
-    assert.deepEqual(sections, ['catalog-title', 'popular-artists-title', 'albums-title', 'new-songs-title'])
-    assert.match(html, /<h2 id="new-songs-title"><a[^>]*href="\/musics"[^>]*>Новые песни<\/a>/)
-    assert.match(html, /music-grid/)
-    assert.match(html, /music-item/)
-    assert.match(html, /href="\/song\/second"/)
-    assert.ok(html.indexOf('Вторая песня') < html.indexOf('Первая песня'))
-    assert.doesNotMatch(html, /Пока нет данных/)
   } finally { await server.close() }
 })
