@@ -29,12 +29,12 @@ export default function HeroBand() {
             staggerFrom="last"
             staggerDuration={0.025}
             splitLevelClassName="live-word"
-            rotationInterval={4000}
+            rotationInterval={1500}
             auto={!reducedMotion}
           />
         </span>
       </h1>
-      <p>Одна экосистема для прославления, медиа и служения</p>
+      <p>LiveChords — библиотека песен и аккордов для команд прославления.</p>
     </section>
   )
 }

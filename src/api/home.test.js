@@ -14,7 +14,7 @@ test('Главная показывает скелетоны только в р�
     assert.doesNotMatch(html, /<video[^>]*autoplay/i)
     assert.match(html, /<h1[^>]*>Live<span class="liveset-brand-accent">Chords<\/span> для <span class="sr-only">Вашей команды<\/span>/)
     assert.match(html, /class="text-rotate-sr-only">Вокалистов</)
-    assert.match(html, /Одна экосистема для прославления, медиа и служения/)
+    assert.match(html, /LiveChords — библиотека песен и аккордов для команд прославления\./)
     const headings = [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map(match => match[1].replace(/<[^>]+>/g, ''))
     assert.match(html, /<h2 id="catalog-title"><a[^>]*href="\/musics"[^>]*>Популярные песни<\/a>/)
     assert.match(html, /<h2 id="popular-artists-title"><a[^>]*href="\/artists"[^>]*>Популярные артисты<\/a>/)

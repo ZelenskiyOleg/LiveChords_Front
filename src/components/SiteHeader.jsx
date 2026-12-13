@@ -134,7 +134,7 @@ export default function SiteHeader() {
       height="var(--liveset-header-height)"
       isBlurred={false}
       maxWidth="full"
-      shouldHideOnScroll
+      shouldHideOnScroll={location.pathname !== '/'}
     >
         <Button className="liveset-mobile-toggle" variant="light" isIconOnly aria-label={mobileOpen ? 'Закрыть меню' : 'Открыть меню'} aria-expanded={mobileOpen} aria-controls="liveset-navigation" onPress={() => { setMobileOpen(!mobileOpen); setOpen(false) }}>
           {mobileOpen ? <X size={22} /> : <Menu size={22} />}
