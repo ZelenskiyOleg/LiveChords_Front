@@ -1,6 +1,6 @@
 import { HeroUIProvider, Link } from '@heroui/react'
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { Route, Routes, useLocation, useMatch, useNavigate } from 'react-router-dom'
+import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import SiteHeader from './components/SiteHeader.jsx'
 import SiteFooter from './components/SiteFooter.jsx'
 import SongPlayback, { SongPlaybackConsumer } from './components/SongPlayback.jsx'
@@ -61,7 +61,6 @@ function SitePresence({ authLoading, csrfToken }) {
 export default function App() {
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
-  const isAbout = useMatch('/about')
 
   const page = pathname + search
   const previousPage = useRef(page)
@@ -100,7 +99,7 @@ export default function App() {
             <Link href="/musics">Открыть каталог песен</Link>
           </main>} />
         </Routes>
-        {!isAbout && <SiteFooter />}
+        <SiteFooter />
       </SongPlayback>
     </HeroUIProvider>
   )
