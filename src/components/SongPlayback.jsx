@@ -1,14 +1,21 @@
 import { Button, Card, CardBody, CardHeader, Image, Link, Slider } from '@heroui/react'
 import { ChevronDown, Music2, Pause, Play } from 'lucide-react'
-import { createContext, useCallback, useId, useLayoutEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useMatch } from 'react-router-dom'
+import { getPublic } from '../api/public.js'
 import useAuth from '../api/useAuth.js'
 import { createSongEvent } from '../api/songEvents.js'
 import { useSongPlaybackEvents } from '../api/useSongEvents.js'
 import { pauseOtherAudio } from './audioPlayback.js'
 
 const SongPlaybackContext = createContext(null)
+
+const CatalogPlaybackContext = createContext(null)
+
+export function CatalogPlaybackConsumer({ children }) {
+  return <CatalogPlaybackContext.Consumer>{children}</CatalogPlaybackContext.Consumer>
+}
 
 export function SongPlaybackConsumer({ children }) {
   return <SongPlaybackContext.Consumer>{children}</SongPlaybackContext.Consumer>
@@ -22,6 +29,10 @@ export default function SongPlayback({ children }) {
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [error, setError] = useState(false)
+  const [expanded, setExpanded] = useState(false)
+  const [loadingId, setLoadingId] = useState(null)
+  const [notice, setNotice] = useState('')
+  const pending = useRef(null)
   const audioRef = useRef(null)
   const originVisitId = useRef(null)
   const auth = useRef({ loading: true, session: null, pending: [] })
@@ -47,12 +58,19 @@ export default function SongPlayback({ children }) {
     if (!authLoading) auth.current.pending.splice(0).forEach(sendEvent)
   }, [authLoading, session, sendEvent])
 
-  async function toggle(nextTrack, visitId) {
+  useLayoutEffect(() => () => pending.current?.abort(), [])
+
+  const toggle = useCallback(async (nextTrack, visitId) => {
+    pending.current?.abort()
+    pending.current = null
+    setLoadingId(null)
+    setNotice('')
     const switching = !sameTrack(track, nextTrack)
     if (switching) {
       audioRef.current?.pause()
       // Подключаем новый источник и запускаем его в рамках нажатия пользователя.
       flushSync(() => {
+        setExpanded(false)
         setTrack(nextTrack)
         setPlaying(false)
         setCurrentTime(0)
@@ -76,7 +94,47 @@ export default function SongPlayback({ children }) {
     } catch (cause) {
       if (audioRef.current === audio && cause.name !== 'AbortError') setError(true)
     }
-  }
+  }, [track])
+
+  const toggleSong = useCallback(async song => {
+    pending.current?.abort()
+    setNotice('')
+    if (track?.id === song.id) {
+      setExpanded(false)
+      return toggle(track)
+    }
+
+    const request = new AbortController()
+    pending.current = request
+    setLoadingId(song.id)
+    try {
+      // Some catalog endpoints omit the audio fields from their summaries.
+      const detail = song.audioUrl === undefined
+        ? await getPublic('/api/songs/' + encodeURIComponent(song.publicId ?? song.id), request.signal)
+        : song
+      if (request.signal.aborted) return
+      if (!detail.audioUrl) {
+        setNotice('У песни «' + song.title + '» нет аудиозаписи.')
+        return
+      }
+      return toggle({
+        id: song.id, publicId: song.publicId, title: song.title, coverUrl: song.coverUrl,
+        src: detail.audioUrl, durationSeconds: detail.audioDurationSeconds,
+      })
+    } catch {
+      if (!request.signal.aborted) setNotice('Не удалось загрузить запись «' + song.title + '». Попробуйте ещё раз.')
+    } finally {
+      if (pending.current === request) {
+        pending.current = null
+        setLoadingId(null)
+      }
+    }
+  }, [track, toggle])
+
+  // Catalog cards do not need to re-render on every audio time update.
+  const catalogPlayback = useMemo(() => ({
+    activeId: track?.id, playing, loadingId, toggleSong,
+  }), [track, playing, loadingId, toggleSong])
 
   function seek(time) {
     const audio = audioRef.current
@@ -93,7 +151,13 @@ export default function SongPlayback({ children }) {
 
   return (
     <SongPlaybackContext.Provider value={{ session, authLoading, reportEvent, track, playing, currentTime, duration, error, toggle, seek, setPreparedTrack }}>
-      {children}
+      <CatalogPlaybackContext.Provider value={catalogPlayback}>
+        {children}
+      </CatalogPlaybackContext.Provider>
+      {notice && <div role="status" className="catalog-playback-notice">
+        {notice}
+        <Button isIconOnly size="sm" variant="light" aria-label="Закрыть" onPress={() => setNotice('')}>×</Button>
+      </div>}
       {[track, sameTrack(track, preparedTrack) ? null : preparedTrack].map(candidate => {
         if (!candidate) return null
         const active = candidate === track
@@ -110,15 +174,14 @@ export default function SongPlayback({ children }) {
           reportEvent={reportEvent} getVisitId={() => originVisitId.current} audioRef={active ? audioRef : null} {...events} />
       })}
       {track && songRoute?.params.id !== track.id && songRoute?.params.id !== String(track.publicId ?? track.id) && (
-        <MiniPlayer key={track.src} track={track} playing={playing} currentTime={currentTime}
+        <MiniPlayer expanded={expanded} setExpanded={setExpanded} key={track.src} track={track} playing={playing} currentTime={currentTime}
           duration={duration} error={error} onToggle={() => toggle(track)} onSeek={seek} />
       )}
     </SongPlaybackContext.Provider>
   )
 }
 
-function MiniPlayer({ track, playing, currentTime, duration, error, onToggle, onSeek }) {
-  const [expanded, setExpanded] = useState(false)
+function MiniPlayer({ expanded, setExpanded, track, playing, currentTime, duration, error, onToggle, onSeek }) {
   const detailsId = useId()
   const formatTime = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 

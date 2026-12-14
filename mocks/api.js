@@ -9,6 +9,7 @@ const language = { id: songs[0].languageId, name: songs[0].languageName, code: '
 const songSummaries = songs.map(song => ({
   id: song.id, publicId: song.publicId, title: song.title, slug: song.slug,
   artistId: song.artistId, artistName: song.artistName, coverUrl: song.coverUrl,
+  audioUrl: song.audioUrl ?? null, audioDurationSeconds: song.audioDurationSeconds,
   musicalKey: song.musicalKey, languageId: song.languageId, languageName: song.languageName,
 }))
 
