@@ -1,5 +1,5 @@
 import { Alert, Button, Spinner } from '@heroui/react'
-import { useLocation } from 'react-router-dom'
+import { Link as RouterLink, useLocation } from 'react-router-dom'
 import { catalogPageHref, pageSize } from '../seo/pagination.js'
 
 export default function ApiState({ state, empty = false, emptyText = 'Каталог пока пуст.' }) {
@@ -20,7 +20,7 @@ export function Pagination({ offset, nextOffset, onChange, loading }) {
   function buttonProps(target, disabled) {
     return onChange || disabled
       ? { type: 'button', isDisabled: disabled, onPress: () => onChange?.(target) }
-      : { as: 'a', href: catalogPageHref(pathname, Math.floor(target / pageSize) + 1) }
+      : { as: RouterLink, to: catalogPageHref(pathname, Math.floor(target / pageSize) + 1) }
   }
   return (
     <div className="pagination">
