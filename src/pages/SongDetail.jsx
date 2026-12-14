@@ -1,8 +1,9 @@
-import { Select, SelectItem, Button, Link, Image, Spinner, Popover, PopoverTrigger, PopoverContent, Slider, Tooltip, Divider, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem } from '@heroui/react'
+import { Select, SelectItem, Button, Link, Image, Spinner, Popover, PopoverTrigger, PopoverContent, Slider, Tooltip, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem } from '@heroui/react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
+  RotateCcw,
   AudioLines,
   BookOpen,
   FileMusic,
@@ -27,7 +28,7 @@ import usePublic from '../api/usePublic.js'
 import { beginLogin } from '../api/auth.js'
 import { getSongFavorite, setSongFavorite } from '../api/favorites.js'
 import { useSongView } from '../api/useSongEvents.js'
-import { SHARP_ROOTS, transposeChord } from '../api/chordNotation.js'
+import { SHARP_ROOTS, nearestKeyShift, transposeChord } from '../api/chordNotation.js'
 import { getMusicServiceLinks } from '../api/musicLinks.js'
 import { informationRows } from '../api/songInformation.js'
 import { getVersionOriginals, getDocumentSource, displaySongDocument } from '../api/songCovers.js'
@@ -538,10 +539,6 @@ function Song({ id, playback }) {
 
   const key = useMemo(() => (song ? song.musicalKey ? transposeChord(song.musicalKey, steps, notation) : 'Не указана' : ''), [song, steps, notation])
   const chordSteps = steps - capo
-  const toneShift = (steps > 6 ? steps - 12 : steps) / 2
-  const toneShiftLabel = toneShift
-    ? `${toneShift.toLocaleString('ru', { signDisplay: 'always' })} ${Math.abs(toneShift) === 1 ? 'тон' : 'тона'}`
-    : undefined
   const chords = songDocument ? [...new Set(songDocument.sections.flatMap((section) => section.lines.flatMap((line) => line.chords.map((chord) => transposeChord(chord.symbol, chordSteps, notation)))))] : []
 
   if (!song) return <main className="page-container legal-page"><ApiState state={state} /><Link href="/musics">Вернуться в каталог</Link></main>
@@ -652,19 +649,27 @@ function Song({ id, playback }) {
                 listboxProps={{ hideSelectedIcon: true, classNames: { list: 'toolbar-key-options' } }}
                 isDisabled={!song.musicalKey}
                 placeholder="—"
-                selectedKeys={song.musicalKey ? [String(steps)] : []}
+                selectedKeys={song.musicalKey ? [String((steps + 12) % 12)] : []}
                 onChange={(event) => {
-                  if (event.target.value !== '') setSteps(Number(event.target.value))
+                  const value = event.target.value
+                  if (value !== '') setSteps(current => nearestKeyShift(current, Number(value)))
                 }}
               >
                 {SHARP_ROOTS.map((_, offset) => (
                   <SelectItem key={String(offset)}>{transposeChord(song.musicalKey ?? '', offset, notation)}</SelectItem>
                 ))}
               </Select>
-              <div className="toolbar-key-shift" data-open={Boolean(toneShiftLabel)} aria-live="polite">
-                <Divider orientation="vertical" className="toolbar-key-divider" />
-                <span>{toneShiftLabel}</span>
+              <div className="toolbar-key-shift" role="group" aria-label="Транспонирование">
+                <Button isIconOnly size="sm" radius="sm" variant="light" aria-label="На полтона ниже"
+                  isDisabled={steps <= -12} onPress={() => setSteps(value => Math.max(-12, value - 1))}>−</Button>
+                <output aria-label="Сдвиг в полутонах">{steps > 0 ? '+' : ''}{steps}</output>
+                <Button isIconOnly size="sm" radius="sm" variant="light" aria-label="На полтона выше"
+                  isDisabled={steps >= 12} onPress={() => setSteps(value => Math.min(12, value + 1))}>+</Button>
               </div>
+              <Button isIconOnly size="sm" radius="sm" variant="light" aria-label="Вернуть исходную тональность"
+                isDisabled={steps === 0} onPress={() => setSteps(0)}>
+                <RotateCcw size={16} aria-hidden="true" />
+              </Button>
             </div>
           </div>
 

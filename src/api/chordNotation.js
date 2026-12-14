@@ -13,3 +13,10 @@ export function transposeChord(chord, steps, notation) {
     return roots[((pitch % 12) + 12) % 12] + suffix
   }).join('/')
 }
+
+export function nearestKeyShift(current, offset) {
+  const candidates = offset === 0 ? [0, 12, -12] : [offset, offset - 12]
+  return candidates.sort((a, b) =>
+    Math.abs(a - current) - Math.abs(b - current) || Math.abs(a) - Math.abs(b)
+  )[0]
+}

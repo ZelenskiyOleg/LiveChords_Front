@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import RotatingText from './RotatingText.jsx'
 
-const audiences = ['Вокалистов', 'Клавишников', 'Гитаристов', 'Вашей команды']
+const audiences = ['Вокалистов', 'Клавишников', 'Гитаристов', 'Медиа команды']
 
 export default function HeroBand() {
   const reducedMotion = useReducedMotion()
@@ -45,7 +45,7 @@ export default function HeroBand() {
         <source src="/wsora-202612132110.mp4" type="video/mp4" />
       </video>
       <h1 id="home-title">
-        Live<span className="liveset-brand-accent">Chords</span> для <span className="sr-only">Вашей команды</span>
+        Live<span className="liveset-brand-accent">Chords</span> для <span className="sr-only">Медиа команды</span>
         <span className="live-audience" aria-hidden="true">
           <RotatingText
             texts={audiences}
@@ -56,7 +56,7 @@ export default function HeroBand() {
             staggerFrom="last"
             staggerDuration={0.025}
             splitLevelClassName="live-word"
-            rotationInterval={1500}
+            rotationInterval={2000}
             auto={!reducedMotion}
           />
         </span>

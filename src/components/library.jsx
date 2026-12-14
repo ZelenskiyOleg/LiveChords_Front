@@ -1,4 +1,6 @@
 import { Avatar, Button, Card, Link } from '@heroui/react'
+import { Pause } from 'lucide-react'
+import { CatalogPlaybackConsumer } from './SongPlayback.jsx'
 import ArtistPhoto from './ArtistPhoto.jsx'
 
 export function SectionHeading({ title, to = '/musics', linkLabel = 'Все' }) {
@@ -51,12 +53,51 @@ export function PlayIcon({ size = 14, filled = false }) {
   )
 }
 
+function SongPlayButton({ song }) {
+  if (song.audioUrl === null || song.hasAudio === false) return null
+  return <CatalogPlaybackConsumer>{player => {
+    if (!player) return null
+    const active = player.activeId === song.id
+    const playing = active && player.playing
+    const loading = player.loadingId === song.id
+    const label = loading ? 'Загрузка' : playing ? 'Пауза' : 'Воспроизвести'
+    return (
+      <Button type="button" isIconOnly variant="light" radius="full" className="catalog-play"
+        data-current={active} aria-label={label + ' — ' + song.title} isLoading={loading}
+        onPress={() => player.toggleSong(song)}>
+        {playing ? <Pause size={18} fill="currentColor" aria-hidden="true" /> : <PlayIcon size={18} filled />}
+      </Button>
+    )
+  }}</CatalogPlaybackConsumer>
+}
+
 export function SongCard({ song }) {
-  return <Link className="song-card" href={`/song/${song.publicId ?? song.id}`}><div className="cover-wrap" aria-hidden="true">{song.coverUrl && <img src={song.coverUrl} alt="" loading="lazy" />}<span className="cover-play"><PlayIcon size={18} /></span></div><b>{song.title}</b><small>{song.artistName ?? "Исполнитель не указан"}</small></Link>
+  return <div className="catalog-tile">
+    <Link className="song-card" href={`/song/${song.publicId ?? song.id}`}>
+      <div className="cover-wrap" aria-hidden="true">
+        {song.coverUrl && <img src={song.coverUrl} alt="" loading="lazy" />}
+      </div>
+      <b>{song.title}</b>
+      <small>{song.artistName ?? "Исполнитель не указан"}</small>
+    </Link>
+    <SongPlayButton song={song} />
+  </div>
 }
 
 export function SongRow({ song, compact = false }) {
-  return <Link className={`song-row${compact ? " song-row-compact" : ""}`} href={`/song/${song.publicId ?? song.id}`}>{song.coverUrl && <img className="song-thumb" src={song.coverUrl} alt="" loading="lazy" />}<span className="song-row-text"><b>{song.title}</b><small>{song.artistName ?? "Исполнитель не указан"}</small></span><span className="song-row-trailing"><small>{song.musicalKey ?? "—"}</small><PlayIcon /></span></Link>
+  return <div className={compact ? "song-row song-row-compact" : "song-row"}>
+    {song.coverUrl && <img className="song-thumb" src={song.coverUrl} alt="" loading="lazy" />}
+    <span className="song-row-text">
+      <Link className="catalog-song-link" href={`/song/${song.publicId ?? song.id}`}>
+        <b>{song.title}</b>
+      </Link>
+      <small>{song.artistName ?? "Исполнитель не указан"}</small>
+    </span>
+    <span className="song-row-trailing">
+      <small>{song.musicalKey ?? "—"}</small>
+      <SongPlayButton song={song} />
+    </span>
+  </div>
 }
 
 export function CatalogViewSwitch({ view, onChange }) {
