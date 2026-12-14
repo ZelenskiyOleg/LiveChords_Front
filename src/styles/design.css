@@ -121,7 +121,22 @@ button{color:inherit;cursor:pointer}
 .favorites-catalog .catalog-list .song-row{padding-inline-end:48px}
 .favorites-catalog .song-card>:is(b,small){max-width:100%}
 .pagination{color:#777a72;justify-content:center;align-items:center;gap:16px;padding:30px 0;font-size:12px;display:flex}
-.pagination button{border:1px solid var(--line);background:var(--surface);border-radius:6px;place-items:center;width:34px;height:34px;display:grid}
+.pagination > :is(a, button) {
+  display: grid;
+  place-items: center;
+  flex: 0 0 34px;
+  min-width: 0;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+}
+.pagination > span { min-width: 88px; text-align: center; font-variant-numeric: tabular-nums; }
 .dark .pagination, .dark .pagination :is(a, button) { color: #fff; }
 /* Keep the disabled button dim without fading its arrow. */
 .dark .pagination button:disabled {
