@@ -35,6 +35,25 @@ export const createArtist = (values, csrfToken) => saveArtist(values, csrfToken)
 /** @returns {Promise<ArtistSummary>} */
 export const updateArtist = (id, values, csrfToken) => saveArtist(values, csrfToken, id)
 
+export async function deleteArtist(id, deleteSongs, csrfToken) {
+  const response = await fetch(`${endpoint}/${encodeURIComponent(id)}?deleteSongs=${deleteSongs}`, {
+    method: 'DELETE',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken },
+  })
+  if (response.status === 204) return
+  const problem = await response.json().catch(() => null)
+  if (['admin_step_up_required', 'step_up_required'].includes(problem?.code)) {
+    throw new Error('Для удаления требуется подтверждение входа в аккаунт.')
+  }
+  const messages = {
+    401: 'Войдите в Live ID, чтобы удалить исполнителя.',
+    403: 'Удалить исполнителя может только суперадминистратор.',
+    404: 'Исполнитель уже удалён или недоступен.',
+  }
+  throw new Error(messages[response.status] ?? `Не удалось удалить исполнителя (HTTP ${response.status}).`)
+}
+
 async function saveArtist({ name, mainPhotos = [], backgroundPhotos = [], retainedMainPhotoIds = [], retainedBackgroundPhotoIds = [] }, csrfToken, id) {
   const trimmed = name.trim()
   if (!trimmed || Array.from(trimmed).length > 200) throw new Error('Введите имя длиной от 1 до 200 символов.')
