@@ -1,5 +1,5 @@
 import { Select, SelectItem, Button, Link, Image, Spinner, Popover, PopoverTrigger, PopoverContent, Slider, Tooltip, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem } from '@heroui/react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
@@ -42,9 +42,9 @@ import { SongPlaybackConsumer } from '../components/SongPlayback.jsx'
 import ArtistPhoto from '../components/ArtistPhoto.jsx'
 import Velaris from '../components/ui/velaris.tsx'
 import { ShaderBackground } from '../components/ui/halftone-vibe.tsx'
+import { pauseOtherAudio } from '../components/audioPlayback.js'
 import { isHttpVideoUrl, normalizeVideoUrls } from '../api/drafts.js'
 
-const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
 const LISTEN_LABELS = {
   yandexMusic: 'Слушать на Я.Музыке',
@@ -186,87 +186,6 @@ function ChordPopover({ symbol, notation }) {
         </div>
       </PopoverContent>
     </Popover>
-  )
-}
-
-function lyricsWithChords(text, chords, chordSteps, notation) {
-  const graphemes = Array.from(segmenter.segment(text))
-  const chordsByPosition = new Map()
-  for (const chord of chords) {
-    const position = Math.min(chord.position, graphemes.length)
-    const symbols = chordsByPosition.get(position) ?? []
-    symbols.push(transposeChord(chord.symbol, chordSteps, notation))
-    chordsByPosition.set(position, symbols)
-  }
-
-  const parts = []
-  let word = []
-  for (let position = 0; position <= graphemes.length; position += 1) {
-    const segment = graphemes[position]?.segment ?? ''
-    const isSpace = /^\s/u.test(segment)
-    if (isSpace && word.length) {
-      parts.push(<span className="lyric-word" key={`word-${position}`}>{word}</span>)
-      word = []
-    }
-
-    const symbols = chordsByPosition.get(position)
-    const part = symbols
-      ? <span className="lyric-anchor" key={position}>
-          <span className="lyric-anchor-chords">
-            {symbols.map((symbol, index) => <ChordPopover key={index} symbol={symbol} notation={notation} />)}
-          </span>
-          {segment}
-        </span>
-      : segment
-
-    if (isSpace) parts.push(part)
-    else if (part) word.push(part)
-  }
-  if (word.length) parts.push(<span className="lyric-word" key="last-word">{word}</span>)
-  return parts
-}
-
-function SongLyricText({ text, chords, chordSteps, notation, fade }) {
-  const textRef = useRef(null)
-
-  useLayoutEffect(() => {
-    if (!chords) return
-    const lyric = textRef.current
-    const groups = Array.from(lyric.querySelectorAll('.lyric-anchor-chords'))
-
-    function spaceChords() {
-      for (const group of groups) group.style.removeProperty('--chord-shift')
-      const gap = Number.parseFloat(getComputedStyle(lyric).fontSize) / 4
-      const positions = groups.map(group => group.getBoundingClientRect())
-      let rowTop
-      let nextLeft = 0
-
-      positions.forEach(({ top, left, width }, index) => {
-        if (top !== rowTop) {
-          rowTop = top
-          nextLeft = left
-        }
-        const placedLeft = Math.max(left, nextLeft)
-        if (placedLeft > left) groups[index].style.setProperty('--chord-shift', `${placedLeft - left}px`)
-        nextLeft = placedLeft + width + gap
-      })
-    }
-
-    spaceChords()
-    const resizeObserver = new ResizeObserver(spaceChords)
-    resizeObserver.observe(lyric)
-    for (const group of groups) resizeObserver.observe(group)
-    document.fonts.addEventListener('loadingdone', spaceChords)
-    return () => {
-      resizeObserver.disconnect()
-      document.fonts.removeEventListener('loadingdone', spaceChords)
-    }
-  }, [text, chords, chordSteps, notation])
-
-  return (
-    <motion.span ref={textRef} {...fade} className={chords ? 'lyric-text lyric-text-with-chords' : 'lyric-text'}>
-      {chords ? lyricsWithChords(text, chords, chordSteps, notation) : text}
-    </motion.span>
   )
 }
 
@@ -815,14 +734,18 @@ function Song({ id, playback }) {
                   return (
                     <div className="lyric-line" key={lineNumber}>
                       <AnimatePresence initial={false}>
-                        {lineChords.length > 0 && (!showText || !hasLyrics) && (
+                        {lineChords.length > 0 && (
                           <motion.span key="chords" {...lyricFade} className="chord-line">
-                            {lineChords.map(({ symbol }, index) => <ChordPopover key={index} symbol={transposeChord(symbol, chordSteps, notation)} notation={notation} />)}
+                            {lineChords.map(({ symbol }, index) => (
+                              <Fragment key={index}>
+                                {index > 0 && '  '}
+                                <ChordPopover symbol={transposeChord(symbol, chordSteps, notation)} notation={notation} />
+                              </Fragment>
+                            ))}
                           </motion.span>
                         )}
                         {showText && (hasLyrics || !line.chords.length) && (
-                          <SongLyricText key="text" text={line.text} chords={lineChords.length ? lineChords : null}
-                            chordSteps={chordSteps} notation={notation} fade={lyricFade} />
+                          <motion.span key="text" {...lyricFade} className="lyric-text">{line.text}</motion.span>
                         )}
                       </AnimatePresence>
                     </div>
@@ -848,18 +771,25 @@ function Song({ id, playback }) {
                 const youtubeId = getYoutubeId(url)
                 const title = `Видео к песне «${song.title}» — ${index + 1}`
                 if (youtubeId) return (
-                  <div className="song-video-preview" key={url}>
-                    {activeVideo === url ? (
-                      <iframe src={`https://www.youtube.com/embed/${youtubeId}?autoplay=1&rel=0`} title={title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
-                    ) : (
-                      <Button data-ui-plain type="button" className="song-video-launch" aria-label={`Воспроизвести: ${title}`} onClick={() => { audioRef.current?.pause(); setActiveVideo(url) }}>
-                        <img src={`https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`} alt="" loading="lazy" />
-                        <span className="song-video-play"><Play size={26} fill="currentColor" /></span>
-                      </Button>
+                  <Fragment key={url}>
+                    <div className="song-video-preview">
+                      {activeVideo === url ? (
+                        <iframe src={`https://www.youtube.com/embed/${youtubeId}?autoplay=1&playsinline=1&rel=0`} title={title} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+                      ) : (
+                        <Button data-ui-plain type="button" className="song-video-launch" aria-label={`Воспроизвести: ${title}`} onClick={event => { pauseOtherAudio(event.currentTarget); setActiveVideo(url) }}>
+                          <img src={`https://i.ytimg.com/vi/${youtubeId}/hqdefault.jpg`} alt="" loading="lazy" />
+                          <span className="song-video-play"><Play size={26} fill="currentColor" /></span>
+                        </Button>
+                      )}
+                    </div>
+                    {activeVideo === url && (
+                      <Link className="self-start" href={`https://www.youtube.com/watch?v=${youtubeId}`} target="_blank" rel="noopener noreferrer">
+                        Открыть на YouTube
+                      </Link>
                     )}
-                  </div>
+                  </Fragment>
                 )
-                if (/\.(mp4|webm|ogg)$/i.test(new URL(url).pathname)) return <video key={url} className="song-video-preview" src={url} controls preload="metadata" aria-label={title} onPlay={() => audioRef.current?.pause()} />
+                if (/\.(mp4|webm|ogg)$/i.test(new URL(url).pathname)) return <video key={url} className="song-video-preview" src={url} controls preload="metadata" aria-label={title} onPlay={event => pauseOtherAudio(event.currentTarget)} />
                 return <Link className="song-video-preview song-video-external" key={url} href={url} target="_blank" rel="noopener noreferrer" aria-label={`Открыть видео ${index + 1} в новой вкладке`}><Video size={36} aria-hidden="true" /></Link>
               })}
               {videoUrls.length > 1 && <div className="song-video-controls">

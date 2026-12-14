@@ -227,16 +227,11 @@ button{color:inherit;cursor:pointer}
 .lyric-section{margin:0 0 24px;padding:20px 24px;border:1px solid var(--line);border-radius:12px;scroll-margin-top:95px;overflow-x:auto}
 .lyric-section>.section-label{color:var(--ink);text-transform:none;letter-spacing:normal;margin-bottom:16px;font-size:16px;font-weight:700;line-height:1.4;display:block}
 .lyric-line{flex-direction:column;margin-bottom:9px;line-height:1.6;display:flex}
-.chord-line,.lyric-anchor-chords{display:flex;gap:.25em 1.25em;color:var(--sage);font-family:var(--font-family);font-weight:650;white-space:nowrap}
-.chord-line{flex-wrap:wrap}
-.lyric-anchor{position:relative}
-.lyric-anchor-chords{position:absolute;left:0;bottom:100%;line-height:1;transform:translateX(var(--chord-shift,0px))}
+.chord-line{display:block;text-align:left;color:var(--sage);font-family:var(--font-family);font-weight:650;white-space:pre-wrap}
 .lyric-section .lyric-chord-trigger{display:inline-flex;min-width:0;min-height:0;height:auto;padding:0;border:0;border-radius:3px;background:transparent;color:inherit;font:inherit;line-height:inherit;vertical-align:baseline;cursor:pointer}
 .lyric-chord-trigger:hover{text-decoration:underline}
 .lyric-line:empty{display:none}
 .lyric-text{white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4;font-family:var(--font-family);font-size:inherit}
-.lyric-text-with-chords{padding-top:.4em;padding-inline-end:1em;line-height:2.6}
-.lyric-word{white-space:nowrap;overflow-wrap:normal}
 .song-chord-popover{width:min(360px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:10px}
 .song-chord-diagrams{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);align-items:start;gap:8px;width:100%;white-space:normal}
 .song-chord-diagrams :is(.guitar-chord,.piano-chord){padding:8px 6px}
@@ -276,7 +271,7 @@ button{color:inherit;cursor:pointer}
 .reading-mode .lyrics-column{max-width:none}
 .reading-mode .lyric-section{margin-bottom:48px}
 .reading-mode .lyric-line{line-height:1.9}
-.reading-mode .chord-line{height:30px;font-size:15px}
+.reading-mode .chord-line{min-height:30px;font-size:15px}
 .artist-detail{padding-top:30px}
 .artist-banner{color:#fff;background-position:50%;background-size:cover;border-radius:12px;align-items:flex-end;gap:20px;min-height:240px;margin-bottom:35px;padding:28px;display:flex}
 .artist-banner img{object-fit:cover;border:3px solid #fff8;border-radius:50%;width:90px;height:90px}

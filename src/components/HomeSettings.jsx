@@ -18,7 +18,8 @@ function GroupSelection({ initial, csrfToken }) {
   const [settings, setSettings] = useState(initial)
   const [artists, setArtists] = useState(initial.artists)
   const [selected, setSelected] = useState(null)
-  const [saving, setSaving] = useState(false)
+  const [pending, setPending] = useState(null)
+  const busy = pending !== null
   const [notice, setNotice] = useState(null)
   const duplicate = selected && artists.some(item => item.id === selected.id)
   const changed = artists.length !== settings.artists.length ||
@@ -29,23 +30,28 @@ function GroupSelection({ initial, csrfToken }) {
     setNotice(null)
   }
 
-  async function save() {
-    setSaving(true)
+  async function submit(action) {
+    const refresh = action === 'refresh'
+    setPending(action)
     setNotice(null)
     try {
-      const result = await request(path, {
+      const result = await request(path, refresh ? {
+        method: 'POST', csrfToken, fallback: 'Не удалось обновить подборку.',
+      } : {
         method: 'PUT', csrfToken, body: { artistIds: artists.map(item => item.id) },
         fallback: 'Не удалось сохранить список групп.',
       })
       setSettings(result)
       setArtists(result.artists)
-      setNotice({ color: 'success', description: settings.initialized
-        ? 'Список сохранён. Подборка обновится в 00:00 по Москве.'
+      setNotice({ color: 'success', description: refresh
+        ? 'Подборка на главной странице обновлена.'
+        : settings.initialized
+        ? 'Список сохранён. Можно обновить подборку сейчас или дождаться полуночи.'
         : 'Первая подборка опубликована на главной странице.' })
     } catch (error) {
       setNotice({ color: 'danger', description: error.status === 403 ? 'Недостаточно прав для изменения подборки.' : error.message })
     } finally {
-      setSaving(false)
+      setPending(null)
     }
   }
 
@@ -54,12 +60,12 @@ function GroupSelection({ initial, csrfToken }) {
       <h2 id="home-settings-title" className="text-xl font-semibold">Главная страница</h2>
       <p>Каждый день в 00:00 по Москве на главной появляются до 9 песен и до 12 исполнителей из этого списка.
         Сначала выбирается по одной песне от разных групп, затем остальные без повторов.</p>
-      <p>{settings.initialized ? 'Изменения вступят в силу в ближайшую полночь по Москве.' : 'Первая подборка появится сразу после сохранения.'}</p>
+      <p>{settings.initialized ? 'Подборку можно обновить вручную по сохранённому списку.' : 'Первая подборка появится сразу после сохранения.'}</p>
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
-          <AlbumPicker artist selected={selected} onSelect={setSelected} disabled={saving} />
+          <AlbumPicker artist selected={selected} onSelect={setSelected} disabled={busy} />
         </div>
-        <Button isDisabled={!selected || duplicate || saving} onPress={() => {
+        <Button isDisabled={!selected || duplicate || busy} onPress={() => {
           edit([...artists, selected])
           setSelected(null)
         }}>Добавить</Button>
@@ -70,7 +76,7 @@ function GroupSelection({ initial, csrfToken }) {
           {artists.map(artist => (
             <li key={artist.id} className="flex items-center justify-between gap-2 py-2">
               <span className="min-w-0 break-words">{artist.name}</span>
-              <Button size="sm" variant="light" color="danger" isDisabled={saving}
+              <Button size="sm" variant="light" color="danger" isDisabled={busy}
                 aria-label={`Убрать группу «${artist.name}»`}
                 onPress={() => edit(artists.filter(item => item.id !== artist.id))}>Убрать</Button>
             </li>
@@ -78,9 +84,17 @@ function GroupSelection({ initial, csrfToken }) {
         </ul>
       ) : <p role="status">Группы не выбраны. Подборка будет пустой.</p>}
       {notice && <Alert {...notice} />}
-      <Button className="self-start" color="primary" isDisabled={!changed || saving} isLoading={saving} onPress={save}>
-        Сохранить список
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button color="primary" isDisabled={!changed || busy} isLoading={pending === 'save'} onPress={() => submit('save')}>
+          Сохранить список
+        </Button>
+        {settings.initialized && (
+          <Button variant="bordered" isDisabled={changed || busy} isLoading={pending === 'refresh'} onPress={() => submit('refresh')}>
+            Обновить сейчас
+          </Button>
+        )}
+      </div>
+      {settings.initialized && changed && <p>Перед обновлением подборки сохраните список.</p>}
     </section>
   )
 }
