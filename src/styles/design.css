@@ -816,9 +816,10 @@ button,select,label{font-weight:600}
   position:relative;
   grid-row:span 4;
   align-items:flex-end;
-  min-height:280px;
+  align-self:center;
+  width:100%;
+  aspect-ratio:1;
   padding:22px;
-  margin:6px 6px 0 0;
   border:0;
   border-radius:14px;
   overflow:hidden;
@@ -838,7 +839,7 @@ button,select,label{font-weight:600}
   position:absolute;
   inset:0;
   pointer-events:none;
-  background:linear-gradient(0deg,#080c15f2,transparent 72%);
+  background:linear-gradient(transparent 50%,#071019cc 77.5%,#071019 89%);
 }
 .home-catalog .music-item:first-child .music-body { z-index:1; pointer-events:none; }
 .home-catalog .music-item:first-child .music-body>a { font-size:25px; pointer-events:auto; }
@@ -882,7 +883,7 @@ button,select,label{font-weight:600}
 }
 @media (max-width:980px) {
   .home-catalog .music-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .home-catalog .music-item:first-child { grid-column:1/-1; grid-row:auto; min-height:260px; margin:0; }
+  .home-catalog .music-item:first-child { grid-column:1/-1; grid-row:auto; }
   .home-artists-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
 @media (max-width:680px) {
@@ -890,7 +891,6 @@ button,select,label{font-weight:600}
   .home-catalog-heading :is(h1,h2) { font-size:clamp(15px,4.7vw,18px); }
   .home-catalog-heading>a { font-size:12px; }
   .home-catalog .music-grid { grid-template-columns:minmax(0,1fr); }
-  .home-catalog .music-item:first-child { min-height:230px; }
   .home-artists-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 12px; }
   .home-artists-grid .artist-card { gap:9px; font-size:14px; }
   .home-artists-grid .artist-card small { font-size:12px; }
