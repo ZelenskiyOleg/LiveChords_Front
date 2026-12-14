@@ -601,7 +601,9 @@ body{font-size:15px}
 .song-overview-text{min-width:0;flex:1}
 .song-overview-text h1{margin:0 0 12px;overflow-wrap:anywhere}
 .song-overview-text>a{color:inherit;display:block;width:fit-content}
-.song-overview-text>a:hover{text-decoration:underline}
+.song-overview-text>a.song-artist{color:#fff;text-decoration:none}
+.song-overview-text>a.song-artist:is(:hover,:focus-visible){opacity:1}
+.song-overview-text>a.song-artist:is(:hover,:focus-visible)>span:last-child{color:#74a6ff}
 .song-overview-facts{display:flex;flex-wrap:wrap;gap:16px 24px;margin:28px 0 0}
 .song-overview-facts>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;font-size:13px}
 .song-overview-facts dt{color:#fffefa;font-weight:700}
