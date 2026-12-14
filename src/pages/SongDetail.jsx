@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   RotateCcw,
   AudioLines,
+  Eye,
   BookOpen,
   FileMusic,
   Info,
@@ -111,7 +112,7 @@ function AnimatedLoading() {
   return <Spinner className="song-cover-loading" color="white" label="Загрузка обложки" />
 }
 
-function SongCover({ src, title }) {
+function SongCover({ src, title, views, playbackButton }) {
   const [loading, setLoading] = useState(true)
 
   return (
@@ -138,6 +139,15 @@ function SongCover({ src, title }) {
         onLoad={() => setLoading(false)}
         onError={() => setLoading(false)}
       />
+      <div className="song-cover-controls">
+        {views != null && (
+          <span className="song-cover-views">
+            <Eye size={18} aria-hidden="true" />
+            <span className="sr-only">Просмотры </span>{views}
+          </span>
+        )}
+        {playbackButton}
+      </div>
     </TiltedCard>
   )
 }
@@ -456,11 +466,19 @@ function Song({ id, playback }) {
     return playback.toggle(audioTrack, visitId)
   }
 
-  const key = useMemo(() => (song ? song.musicalKey ? transposeChord(song.musicalKey, steps, notation) : 'Не указана' : ''), [song, steps, notation])
   const chordSteps = steps - capo
   const chords = songDocument ? [...new Set(songDocument.sections.flatMap((section) => section.lines.flatMap((line) => line.chords.map((chord) => transposeChord(chord.symbol, chordSteps, notation)))))] : []
 
   if (!song) return <main className="page-container legal-page"><ApiState state={state} /><Link href="/musics">Вернуться в каталог</Link></main>
+
+  const views = song.statistics?.viewCount?.toLocaleString('ru-RU')
+  const overviewFacts = [
+    ['Тональность', song.musicalKey?.trim() ? transposeChord(song.musicalKey, steps, notation) : null],
+    ['Темп', song.bpm == null ? null : `${song.bpm} BPM`],
+    ['Размер', song.timeSignature?.trim()],
+    ['Длительность', song.audioDurationSeconds == null ? null : formatDuration(song.audioDurationSeconds)],
+    ['Просмотры', song.coverUrl ? null : views],
+  ].filter(([, value]) => value != null && value !== '')
 
   const readingSizeOffset = reading ? 4 : 0
   const effectiveSize = fontSize + readingSizeOffset
@@ -482,7 +500,7 @@ function Song({ id, playback }) {
           <section className={`song-overview${song.coverUrl ? ' has-cover' : ''}`}>
             {song.coverUrl && (
               <div className="song-cover-player">
-                <SongCover key={song.coverUrl} src={song.coverUrl} title={song.title} />
+                <SongCover key={song.coverUrl} src={song.coverUrl} title={song.title} views={views} playbackButton={playbackButton} />
               </div>
             )}
             <div className="song-overview-text">
@@ -495,7 +513,7 @@ function Song({ id, playback }) {
                 </Link>
               ) : <span className="song-artist">{song.artistName ?? 'Исполнитель не указан'}</span>}
               <div className="song-overview-actions" role="group" aria-label="Действия с песней">
-                {playbackButton}
+                {!song.coverUrl && playbackButton}
                 <SongReaction songId={songId} reaction="like" label="Поставить лайк" activeTitle="Убрать лайк" Icon={ThumbsUp} />
                 <FavoriteButton key={session?.profileId ?? 'guest'} songId={songId} publicId={publicId} session={session} authLoading={authLoading} />
                 {musicServiceLinks.length > 0 && (
@@ -515,13 +533,13 @@ function Song({ id, playback }) {
                   </Dropdown>
                 )}
               </div>
-              <dl className="song-overview-facts">
-                <div><dt>Тональность</dt><dd>{key}</dd></div>
-                <div><dt>Темп</dt><dd>{song.bpm == null ? 'Не указан' : `${song.bpm} BPM`}</dd></div>
-                <div><dt>Размер</dt><dd>{song.timeSignature ?? 'Не указан'}</dd></div>
-                <div><dt>Длительность</dt><dd>{song.audioDurationSeconds == null ? 'Не указана' : formatDuration(song.audioDurationSeconds)}</dd></div>
-                <div><dt>Просмотры</dt><dd>{song.statistics?.viewCount == null ? 'Нет данных' : song.statistics.viewCount.toLocaleString('ru-RU')}</dd></div>
-              </dl>
+              {overviewFacts.length > 0 && (
+                <dl className="song-overview-facts">
+                  {overviewFacts.map(([label, value]) => (
+                    <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+                  ))}
+                </dl>
+              )}
               {song.audioUrl && (
                 <div id="song-audio-player" className={`song-audio-panel${showAudio ? ' is-open' : ''}`} aria-hidden={!showAudio} inert={!showAudio}>
                   <div className="song-audio-clip">
