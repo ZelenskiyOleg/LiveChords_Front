@@ -191,18 +191,12 @@ button{color:inherit;cursor:pointer}
 .toolbar-capo-popover [aria-selected="true"] .toolbar-capo-check{visibility:visible}
 .toolbar-key-select .toolbar-key-chevron{inset-inline-end:8px}
 .toolbar-key-field{flex:none}
-.toolbar-key-group{display:inline-flex;align-items:center;border-radius:6px;background:hsl(var(--heroui-default-100))}
-.toolbar-key-group .toolbar-key-trigger{border-radius:6px;background:transparent}
+.toolbar-key-group{display:flex;align-items:center;gap:8px}
+.toolbar-key-group .toolbar-key-trigger{border-radius:6px;background:var(--sage-light)}
 .toolbar-key-group .toolbar-key-trigger[data-hover="true"]{background:hsl(var(--heroui-default-200))}
-.toolbar-key-shift{
-  display:flex;align-items:center;width:78px;max-width:0;overflow:hidden;opacity:0;
-  white-space:nowrap;font-size:11px;color:var(--muted-ink);
-  transition:max-width 190ms ease-in-out,opacity 190ms ease-in-out;
-}
-.toolbar-key-shift[data-open="true"]{max-width:78px;opacity:1}
-@media (prefers-reduced-motion:reduce){.toolbar-key-shift{transition:none}}
-.toolbar-key-shift .toolbar-key-divider{height:18px;flex:none}
-.toolbar-key-shift span{padding:0 10px}
+.toolbar-key-shift{display:flex;align-items:center;border-radius:6px;background:hsl(var(--heroui-default-100))}
+.toolbar-key-shift button{font-size:20px;font-weight:400;padding:0}
+.toolbar-key-shift output{width:44px;text-align:center;color:var(--sage);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
 .toolbar-key-value{color:var(--sage);font-weight:700;text-align:center;white-space:nowrap}
 .toolbar-key-popover{min-width:160px}
 .toolbar-key-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
