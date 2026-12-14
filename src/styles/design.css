@@ -1259,25 +1259,31 @@ html:has(.library-home) {
   .live-intro p { margin-top: 10px; font-size: 14px; }
 }
 
-/* Song catalog list only. Two 718px rows, a 34px gap and page gutters. */
-.page-container.song-catalog-list{max-width:1526px}
-.song-catalog-list .catalog-list{column-gap:34px}
-.song-catalog-list .song-row{padding:10px 0;gap:14px}
-.song-catalog-list .song-row>.song-thumb{width:50px;height:50px;border-radius:7px}
-.song-catalog-list .song-row-text{gap:5px}
-.song-catalog-list .song-row-text b{font-size:14.4px}
-.song-catalog-list .song-row-text small{font-size:13.2px}
-.song-catalog-list .song-row-trailing{gap:17px}
-.song-catalog-list .song-row-trailing small{min-width:58px;text-align:center;font-size:17px;font-weight:700;color:#1557d5}
-.dark .song-catalog-list .song-row-trailing small{color:#85aeff}
-.song-catalog-list .song-row-trailing svg{width:18px;height:18px;fill:currentColor;color:#2563eb}
-.dark .song-catalog-list .song-row-trailing svg{color:#5285ff}
-@media (max-width:1050px){
-  .page-container.song-catalog-list{max-width:774px}
-  .song-catalog-list .catalog-list{grid-template-columns:1fr}
+/* Shared song lists. Two 718px rows, a 34px gap and page gutters. */
+.page-container:has(.catalog-list:not(.song-relations-list)),
+.artist-detail .artist-banner-inner {
+  max-width: 1526px;
+  @media (max-width:1050px) { max-width:774px }
 }
-@media (max-width:650px){
-  .song-catalog-list .song-row{gap:10px}
-  .song-catalog-list .song-row-trailing{gap:9px}
-  .song-catalog-list .song-row-trailing small{min-width:50px}
+
+.catalog-list:where(:not(.song-relations-list)) {
+  column-gap:34px;
+  & .song-row{padding:10px 0;gap:14px}
+  & .song-row>.song-thumb{width:50px;height:50px;border-radius:7px}
+  & .song-row-text{gap:5px}
+  & .song-row-text b{font-size:14.4px}
+  & .song-row-text small{font-size:13.2px}
+  & .song-row-trailing{gap:17px}
+  & .song-row-trailing small{min-width:58px;text-align:center;font-size:17px;font-weight:700;color:#1557d5}
+  .dark & .song-row-trailing small{color:#85aeff}
+  & .song-row-trailing svg{width:18px;height:18px;fill:currentColor;color:#2563eb}
+  .dark & .song-row-trailing svg{color:#5285ff}
+  @media (max-width:1050px) {
+    grid-template-columns: minmax(0,1fr);
+  }
+  @media (max-width:650px) {
+    & .song-row{gap:10px}
+    & .song-row-trailing{gap:9px}
+    & .song-row-trailing small{min-width:50px}
+  }
 }
