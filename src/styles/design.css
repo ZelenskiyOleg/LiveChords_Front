@@ -1176,19 +1176,9 @@ button,select,label{font-weight:600}
 }
 html:has(.library-home) {
   --home-header-height: 83px;
-  scroll-snap-type: y mandatory;
-  scroll-padding-top: var(--home-header-height);
-}
-#root:has(.library-home) {
-  min-height: calc(200dvh - var(--home-header-height));
-  /* Вся страница после видео образует одну область со свободной прокруткой. */
-  scroll-snap-align: start;
-  scroll-margin-top: -100dvh;
 }
 .live-intro {
   min-height: calc(100dvh - var(--home-header-height));
-  scroll-snap-align: end;
-  scroll-snap-stop: always;
   padding: 32px var(--home-gutter);
   display: flex;
   flex-direction: column;

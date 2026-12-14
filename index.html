@@ -1,18 +1,18 @@
 <!doctype html>
-<html lang="ru" class="light">
+<html lang="ru" class="dark">
   <head>
     <meta charSet="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#F4F8FF" />
-    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#121a2a" />
+    <meta name="color-scheme" content="dark" />
     <script>
       try {
-        if (localStorage.getItem('livechords.theme') === 'dark') {
-          document.documentElement.classList.replace('light', 'dark')
-          document.querySelector('meta[name="theme-color"]').content = '#121a2a'
-          document.querySelector('meta[name="color-scheme"]').content = 'dark'
+        if (localStorage.getItem('livechords.theme') === 'light') {
+          document.documentElement.classList.replace('dark', 'light')
+          document.querySelector('meta[name="theme-color"]').content = '#F4F8FF'
+          document.querySelector('meta[name="color-scheme"]').content = 'light'
         }
-      } catch { /* При недоступном хранилище остаётся светлая тема. */ }
+      } catch { /* При недоступном хранилище остаётся тёмная тема. */ }
     </script>
     <meta name="description" content="Песни, тексты и аккорды для музыкантов и команд поклонения." />
     <link rel="icon" href="/icon.svg" />

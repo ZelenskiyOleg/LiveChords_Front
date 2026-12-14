@@ -28,7 +28,7 @@ const menuGroups = [
 export default function SiteHeader() {
   const { session, loading, login } = useAuth()
   const [darkTheme, setDarkTheme] = useState(() => {
-    try { return localStorage.getItem(themeKey) === 'dark' } catch { return false }
+    return typeof document === 'undefined' || document.documentElement.classList.contains('dark')
   })
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
