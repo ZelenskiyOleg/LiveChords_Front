@@ -68,6 +68,9 @@ export default function AudioScrubber({ src, currentTime = 0, duration = 0, onSe
 
   return (
     <Waveform.Root className="audio-scrubber" duration={duration || 1} disabled={!duration}
+      onPointerDownCapture={event => event.currentTarget.dataset.pointerSeek = 'true'}
+      onKeyDownCapture={event => delete event.currentTarget.dataset.pointerSeek}
+      onBlurCapture={event => delete event.currentTarget.dataset.pointerSeek}
       peaks={data} value={progress * duration} onValueChange={onSeek}>
       <Waveform.Control className="audio-ui-waveform-control" aria-label="Позиция воспроизведения"
         getAriaValueText={value => `${Math.floor(value)} из ${Math.floor(duration)} секунд`}>
