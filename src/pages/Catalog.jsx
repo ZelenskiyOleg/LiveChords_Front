@@ -9,7 +9,7 @@ export default function Catalog() {
   const [view, setView] = useState("list")
   const state = usePublic(catalogPath("songs", { offset }))
   const songs = state.data?.items ?? []
-  return <main className="page-container catalog-page">
+  return <main className={view === "list" ? "page-container catalog-page song-catalog-list" : "page-container catalog-page"}>
     <div className="page-title-row"><div><h1>Каталог песен</h1><p>Песни для музыкантов и команд</p></div></div>
     <CatalogViewSwitch view={view} onChange={setView} />
     <ApiState state={state} empty={Boolean(state.data) && !songs.length} />
