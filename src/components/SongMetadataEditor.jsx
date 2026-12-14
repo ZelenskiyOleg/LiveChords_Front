@@ -9,7 +9,7 @@ import { openMetadataDraft, saveMetadataDraft, getMetadataDraft, resetMetadataDr
 
 const editorMetadataLabels = { ...METADATA_LABELS, releaseYear: 'Год выпуска' }
 
-export default function SongMetadataEditor({ songId, session, fields, onChange, hasOtherChanges = () => false, disabled = false }) {
+export default function SongMetadataEditor({ renderMetadata, songId, session, fields, onChange, hasOtherChanges = () => false, disabled = false }) {
   const catalog = useThemeCatalog()
   const [draft, setDraft] = useState(null)
   const [pickedReleaseDate, setPickedReleaseDate] = useState(null)
@@ -65,43 +65,51 @@ export default function SongMetadataEditor({ songId, session, fields, onChange, 
     const next = { ...current, [key]: value }
     setValues(next); onChange?.(next)
   }
+  const yearField = (
+    <>
+      <HeroUIProvider locale="ru-RU">
+        <DatePicker
+          size="sm"
+          label="Год выпуска"
+          labelPlacement="outside"
+          variant="bordered"
+          description="Сохраняется только год. Для записанного года календарь показывает 1 января."
+          value={releaseDate}
+          isDisabled={fieldsDisabled}
+          showMonthAndYearPickers
+          onChange={date => {
+            setPickedReleaseDate(date)
+            update('releaseYear', date ? String(date.year) : '')
+          }}
+        />
+      </HeroUIProvider>
+      {releaseDate && <Button className="self-start" size="sm" type="button" variant="light" isDisabled={fieldsDisabled} onPress={() => {
+        setPickedReleaseDate(null)
+        update('releaseYear', '')
+      }}>Очистить год выпуска</Button>}
+    </>
+  )
+  const metadataFieldsView = (
+    <fieldset aria-label="Метаданные" disabled={fieldsDisabled}>
+      {current.themes && <p role="status">Ранее введённые темы: {current.themes}. Выберите их из справочника.</p>}
+      <ThemeSelect catalog={catalog} ids={current.themeIds ?? []} disabled={fieldsDisabled} onChange={ids => {
+        const next = { ...current, themeIds: ids }; delete next.themes
+        setValues(next); onChange?.(next)
+      }} />
+      {['genres', 'writers'].map(key => <label key={key}>
+        {editorMetadataLabels[key]}
+        <Textarea size="sm" variant="bordered" minRows={1} value={current[key]} onChange={event => update(key, event.target.value)} />
+      </label>)}
+      {!renderMetadata && yearField}
+    </fieldset>
+  )
   return <section className="song-metadata-editor" aria-label="Редактирование информации о песне">
     {songId && <>
       <p>Метаданные сохраняются отдельным черновиком и публикуются после одобрения. Смешанная отправка с текстом, аккордами и медиа пока недоступна.</p>
       {!draft && <Button data-ui-plain type="button" className="editor-outline-button" isDisabled={busy || disabled || !canWrite} onClick={() => action(async () => { const next = await openMetadataDraft(songId, session.csrfToken); const published = await getPublic(`/api/songs/${encodeURIComponent(songId)}`); accept(next); setFinished(next.baseVersion !== published.version); if (next.baseVersion !== published.version) setMessage('Версия песни изменилась. Перед новым циклом явно сбросьте черновик, предварительно сохранив нужные правки.') })}>Открыть черновик метаданных</Button>}
     </>}
     {(!songId || draft) && <>
-      <fieldset aria-label="Метаданные" disabled={fieldsDisabled}>
-        {current.themes && <p role="status">Ранее введённые темы: {current.themes}. Выберите их из справочника.</p>}
-        <ThemeSelect catalog={catalog} ids={current.themeIds ?? []} disabled={fieldsDisabled} onChange={ids => {
-          const next = { ...current, themeIds: ids }; delete next.themes
-          setValues(next); onChange?.(next)
-        }} />
-        {['genres', 'writers'].map(key => <label key={key}>
-          {editorMetadataLabels[key]}
-          <Textarea size="sm" variant="bordered" minRows={1} value={current[key]} onChange={event => update(key, event.target.value)} />
-        </label>)}
-        <HeroUIProvider locale="ru-RU">
-          <DatePicker
-            size="sm"
-            label="Год выпуска"
-            labelPlacement="outside"
-            variant="bordered"
-            description="Сохраняется только год. Для записанного года календарь показывает 1 января."
-            value={releaseDate}
-            isDisabled={fieldsDisabled}
-            showMonthAndYearPickers
-            onChange={date => {
-              setPickedReleaseDate(date)
-              update('releaseYear', date ? String(date.year) : '')
-            }}
-          />
-        </HeroUIProvider>
-        {releaseDate && <Button className="self-start" size="sm" type="button" variant="light" isDisabled={fieldsDisabled} onPress={() => {
-          setPickedReleaseDate(null)
-          update('releaseYear', '')
-        }}>Очистить год выпуска</Button>}
-      </fieldset>
+      {renderMetadata ? renderMetadata(yearField, metadataFieldsView) : metadataFieldsView}
       {songId && <div className="song-metadata-actions">
         <Button data-ui-plain type="button" className="editor-outline-button" isDisabled={busy || disabled || Boolean(pending)} onClick={() => action(async () => setRemoteDraft(await getMetadataDraft(draft.id)))}>Посмотреть актуальный черновик</Button>
         {remoteDraft && <div>

@@ -263,6 +263,7 @@ export default function Editor() {
   const songId = searchParams.get('songId')
   const sourceId = searchParams.get('sourceId') ?? ''
   const importId = !songId ? searchParams.get('importId') : null
+  const creating = !songId && !importId
   const importTrack = searchParams.get('track') ?? '0'
   const loadKey = songId || (importId ? `${importId}:${importTrack}` : null)
   const [importWarnings, setImportWarnings] = useState([])
@@ -597,7 +598,7 @@ export default function Editor() {
 
   useEffect(() => {
     const handleKeyDown = (event) => {
-      if (activeTab !== 'lyrics' || draftSaving || songDeleting) return
+      if ((!creating && activeTab !== 'lyrics') || draftSaving || songDeleting) return
       if (!(event.metaKey || event.ctrlKey) || !event.key.toLowerCase().match(/^[zy]$/)) return
       const target = event.target
       if (target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return
@@ -955,8 +956,432 @@ export default function Editor() {
 
   if (songLoading || loadError) return <main className="page-container editor-page song-editor-page"><h1>Редактор песни</h1><p role="status">{loadError || 'Загрузка песни…'}</p><Link href="/musics">Вернуться в каталог</Link></main>
 
+  const titleField = (
+    <label className="editor-title-field">
+      Название песни
+      <Input isDisabled={draftSaving || Boolean(editor.coverPending)} size="sm" variant="bordered" aria-label="Название песни" value={editor.title} onChange={(event) => commit((value) => ({ ...value, title: event.target.value }))} placeholder="Например, Свет внутри" />
+    </label>
+  )
+  const artistField = (
+    <label>
+      Исполнитель
+      <Select size="sm" aria-label="Исполнитель" selectedKeys={[editor.artistId]} onChange={(event) => commit((value) => ({ ...value, artistId: event.target.value }))}>
+        <SelectItem key="">{editor.artistName && !editor.artistId ? `${editor.artistName} — из архива, проверьте перед сохранением` : 'Выберите исполнителя'}</SelectItem>
+        {editor.artistId && editor.artistName && !artists.some(artist => artist.id === editor.artistId) && <SelectItem key={editor.artistId}>{editor.artistName}</SelectItem>}
+        {artists.map((artist) => <SelectItem key={artist.id}>{artist.name}</SelectItem>)}
+      </Select>
+    </label>
+  )
+  const albumFields = (
+    <>
+      <label>
+        Язык песни
+        <Select size="sm" aria-label="Язык песни" selectedKeys={[editor.languageId]} onChange={(event) => commit((value) => ({ ...value, languageId: event.target.value }))}>
+          <SelectItem key="">Выберите язык</SelectItem>
+          {languages.map((language) => <SelectItem key={language.id}>{language.name}</SelectItem>)}
+        </Select>
+      </label>
+      <AlbumPicker key={loadKey ?? 'new'} selected={selectedAlbum}
+        onSelect={album => {
+          setAlbumChoice(album ? { loadKey, album } : null)
+          if (album) setNewAlbumChoice(null)
+        }}
+        disabled={draftSaving || songDeleting || Boolean(pendingAlbum)} />
+      {!songId && !editor.coverPending && !pendingAlbum && <>
+        {newAlbum && <div>
+          <p>При публикации будет создан альбом «{newAlbum.album.title}».</p>
+          <Button size="sm" variant="light" onPress={() => setNewAlbumChoice(null)} isDisabled={draftSaving}>Убрать новый альбом</Button>
+        </div>}
+        <Button variant="light" onPress={() => setAlbumDialogKey(loadKey)} isDisabled={draftSaving || songDeleting}>
+          {newAlbum ? 'Изменить новый альбом' : 'Создать альбом при публикации'}
+        </Button>
+        <Modal isOpen={albumDialogKey === loadKey} onClose={() => setAlbumDialogKey(undefined)} scrollBehavior="inside">
+          <ModalContent>
+            <ModalHeader>Создать альбом при публикации</ModalHeader>
+            <ModalBody>
+              <AlbumForm session={session} initial={newAlbum} onPrepare={details => {
+                setNewAlbumChoice({ loadKey, details })
+                setAlbumChoice(null)
+                setAlbumDialogKey(undefined)
+              }} />
+            </ModalBody>
+          </ModalContent>
+        </Modal>
+      </>}
+      <ApiState state={languageState} empty={false} />
+    </>
+  )
+  const keyField = (
+    <label>
+      Тональность
+      <Select size="sm" aria-label="Тональность" selectedKeys={[editor.key]} onChange={(event) => commit((value) => ({ ...value, key: event.target.value }))}>
+        {KEYS.map((key) => <SelectItem key={key}>{key}</SelectItem>)}
+      </Select>
+    </label>
+  )
+  const rhythmFields = (
+    <>
+      <label>
+        Темп, BPM
+        <Input size="sm" variant="bordered" type="number" aria-label="Темп, BPM" min="20" max="300" value={editor.bpm} onChange={(event) => commit((value) => ({ ...value, bpm: event.target.value }))} />
+      </label>
+      <label>
+        Размер
+        <Select size="sm" aria-label="Размер" selectedKeys={[editor.timeSignature]} onChange={(event) => commit((value) => ({ ...value, timeSignature: event.target.value }))}>
+          {['2/4', '3/4', '4/4', '5/4', '6/8', '7/8', '12/8'].map((meter) => <SelectItem key={meter}>{meter}</SelectItem>)}
+        </Select>
+      </label>
+    </>
+  )
+  const coverControls = (
+    <div className="editor-accordion-content cover-upload-content">
+      {coverPreview ? <Image removeWrapper className="editor-cover-preview" src={coverPreview} alt="Предпросмотр обложки" /> : <div className="editor-upload-placeholder"><Music2 size={20} /></div>}
+      <input ref={coverInput} type="file" hidden accept={coverFormats} onChange={(event) => {
+        const file = event.target.files?.[0]
+        event.target.value = ''
+        if (file) chooseCover(file)
+      }} />
+      <Button data-ui-plain className="editor-outline-button" type="button" onClick={() => coverInput.current?.click()} onDragOver={allowFileDrop} onDrop={event => selectDroppedFile(event, coverFormats, chooseCover)}><Upload size={17} /> {coverFile ? 'Выбрать или перетащить новую обложку' : 'Выбрать или перетащить обложку'}</Button>
+      {coverFile && <Button data-ui-plain className="editor-icon-button" type="button" aria-label="Убрать обложку" onClick={() => chooseCover(null)}><X size={17} /></Button>}
+      <small>JPG, PNG или WebP · до 10 МБ</small>
+    </div>
+  )
+  const renderMetadata = (yearField, metadata) => (
+    <>
+      <div className="editor-release">
+        {coverControls}
+        <div className="editor-tab-fields">{albumFields}{yearField}</div>
+      </div>
+      <Accordion isCompact className="editor-accordion" itemClasses={{ trigger: "editor-accordion-trigger", content: "editor-accordion-body" }}>
+        <AccordionItem key="metadata" title="Темы, жанры и авторы">
+          <div className="editor-accordion-content">{metadata}</div>
+        </AccordionItem>
+      </Accordion>
+    </>
+  )
+  const properties = (
+    <>
+      <SongMetadataEditor renderMetadata={creating ? renderMetadata : undefined} key={`${songId ?? 'new'}:${session.profileId}`} songId={songId} session={session}
+        fields={editor.metadataFields} onChange={!songId ? fields => commit(value => ({ ...value, metadataFields: fields })) : undefined}
+        disabled={draftSaving || songDeleting}
+        hasOtherChanges={() => Boolean(coverFile || audioFile || (mode === 'chordpro' && chordSourceRef.current !== initialChordSource.current) || JSON.stringify(toProposal(editorRef.current)) !== baselineProposal.current)} />
+      {!versionMode && <>
+      <Accordion isCompact className="editor-accordion" itemClasses={{ trigger: "editor-accordion-trigger", content: "editor-accordion-body" }}><AccordionItem key="section" title="Авторы и участники">
+        <div className="editor-accordion-content editor-people-list">
+          {(editor.people ?? []).map((person) => (
+            <div className="editor-person-row" key={person.id}>
+              <Select selectedKeys={[person.role]} onChange={(event) => commit((value) => ({ ...value, people: value.people.map((item) => item.id === person.id ? { ...item, role: event.target.value } : item) }))} aria-label="Роль участника">
+                {['Автор текста', 'Автор музыки', 'Аранжировщик', 'Участник'].map((role) => <SelectItem key={role}>{role}</SelectItem>)}
+              </Select>
+              <Input variant="bordered" value={person.name} placeholder="Имя" onChange={(event) => commit((value) => ({ ...value, people: value.people.map((item) => item.id === person.id ? { ...item, name: event.target.value } : item) }))} aria-label="Имя автора или участника" />
+              {(editor.people ?? []).length > 1 && <Button data-ui-plain className="editor-icon-button" type="button" aria-label="Удалить участника" onClick={() => commit((value) => ({ ...value, people: value.people.filter((item) => item.id !== person.id) }))}><X size={15} /></Button>}
+            </div>
+          ))}
+          <Button data-ui-plain className="editor-text-button" type="button" onClick={() => addPerson()}><Plus size={15} /> Добавить участника</Button>
+        </div>
+      </AccordionItem></Accordion>
+
+      <Accordion isCompact className="editor-accordion" itemClasses={{ trigger: "editor-accordion-trigger", content: "editor-accordion-body" }}><AccordionItem key="section" title="Переводы">
+        <div className="editor-accordion-content editor-translations-list">
+          {(editor.translations ?? []).map((translation) => (
+            <div className="editor-translation" key={translation.id}>
+              <div className="editor-translation-heading">
+                <Select selectedKeys={[translation.languageId]} onChange={(event) => commit((value) => ({ ...value, translations: value.translations.map((item) => item.id === translation.id ? { ...item, languageId: event.target.value } : item) }))} aria-label="Язык перевода">
+                  <SelectItem key="">Язык перевода</SelectItem>
+                  {languages.map((language) => <SelectItem key={language.id}>{language.name}</SelectItem>)}
+                </Select>
+                <Button data-ui-plain className="editor-icon-button" type="button" aria-label="Удалить перевод" onClick={() => commit((value) => ({ ...value, translations: value.translations.filter((item) => item.id !== translation.id) }))}><X size={15} /></Button>
+              </div>
+              <Textarea disableAutosize variant="bordered" value={translation.text} placeholder="Текст перевода" onChange={(event) => commit((value) => ({ ...value, translations: value.translations.map((item) => item.id === translation.id ? { ...item, text: event.target.value } : item) }))} />
+            </div>
+          ))}
+          <Button data-ui-plain className="editor-text-button" type="button" onClick={addTranslation}><Plus size={15} /> Добавить перевод</Button>
+        </div>
+      </AccordionItem></Accordion>
+
+      </>}
+    </>
+  )
+  const media = (
+    <>
+        <Accordion isCompact className="editor-accordion" itemClasses={{ trigger: "editor-accordion-trigger", content: "editor-accordion-body" }} defaultExpandedKeys={creating ? [] : ["section"]}><AccordionItem key="section" title="Видео">
+          <div className="editor-accordion-content editor-video-links">
+      {videoFields.map((url, index) => {
+        const invalid = Boolean(url.trim()) && !isHttpVideoUrl(url)
+        return <div className="editor-video-row" key={index}>
+          <label htmlFor={`video-url-${index}`}>
+            Ссылка на YouTube или другое видео {index + 1}
+            <Input variant="bordered" id={`video-url-${index}`} type="url" value={url} placeholder="https://…"
+              aria-invalid={invalid} aria-describedby={invalid ? `video-url-error-${index}` : undefined}
+              onChange={(event) => commit((value) => ({ ...value, videoUrls: videoFields.map((item, position) => position === index ? event.target.value : item) }))} />
+            {invalid && <span id={`video-url-error-${index}`} className="editor-import-error" role="alert">Укажите корректную HTTP/HTTPS-ссылку.</span>}
+          </label>
+          <Button data-ui-plain type="button" className="editor-icon-button" isDisabled={!editor.videoUrls.length} aria-label={`Удалить ссылку на видео ${index + 1}`}
+            onClick={() => commit((value) => ({ ...value, videoUrls: value.videoUrls.filter((_, position) => position !== index) }))}><Trash2 size={18} /></Button>
+        </div>
+      })}
+      <Button data-ui-plain type="button" className="editor-outline-button" onClick={() => commit((value) => ({ ...value, videoUrls: [...videoFields, ''] }))}><Plus size={18} /> Добавить ссылку</Button>
+          </div>
+        </AccordionItem></Accordion>
+        <Accordion isCompact className="editor-accordion" itemClasses={{ trigger: "editor-accordion-trigger", content: "editor-accordion-body" }} defaultExpandedKeys={creating ? [] : ["section"]}><AccordionItem key="section" title="Музыкальные сервисы">
+          <div className="editor-accordion-content editor-video-links">
+            {MUSIC_SERVICES.map(service => {
+              const url = editor.musicLinks?.[service.key] ?? ''
+              const invalid = Boolean(url.trim()) && !isMusicLink(service.key, url)
+              return <label key={service.key} htmlFor={`music-link-${service.key}`}>
+                {service.label}
+                <Input variant="bordered" id={`music-link-${service.key}`} type="url" value={url} placeholder="Прямая HTTPS-ссылка на трек" aria-invalid={invalid} aria-describedby={invalid ? `music-link-error-${service.key}` : undefined}
+                  onChange={event => commit(value => ({ ...value, musicLinks: { ...value.musicLinks, [service.key]: event.target.value } }))} />
+                {invalid && <span id={`music-link-error-${service.key}`} className="editor-import-error" role="alert">Укажите HTTPS-ссылку на {service.label}.</span>}
+              </label>
+            })}
+          </div>
+        </AccordionItem></Accordion>
+    </>
+  )
+  const audioControls = (
+    <div className="editor-accordion-content">
+      <input ref={audioInput} type="file" hidden accept={audioFormats} onChange={(event) => {
+        const file = event.target.files?.[0]
+        event.target.value = ''
+        if (file) setAudioFile(file)
+      }} />
+      <Button data-ui-plain className="editor-outline-button" type="button" onClick={() => audioInput.current?.click()} onDragOver={allowFileDrop} onDrop={event => selectDroppedFile(event, audioFormats, setAudioFile)}><Upload size={17} /> {audioFile ? 'Выбрать или перетащить новое аудио' : 'Выбрать или перетащить аудио'}</Button>
+      {audioFile && <div className="editor-selected-file"><Music2 size={16} /><span>{audioFile.name}</span><Button data-ui-plain className="editor-icon-button" type="button" aria-label="Убрать аудио" onClick={() => setAudioFile(null)}><X size={15} /></Button></div>}
+      {savedAudio && <p>Сохранённая запись{savedAudio.duration != null ? ` · ${formatDuration(savedAudio.duration)}` : ''}</p>}
+      <small>MP3, WAV (PCM) или OGG (Vorbis) · до 50 МиБ. Выбранная запись загрузится при сохранении; существующая останется, если новую не выбирать.</small>
+    </div>
+  )
+  const lyrics = (
+    <>
+      <Tabs
+        aria-label="Режим редактора"
+        selectedKey={mode}
+        onSelectionChange={switchMode}
+        isDisabled={draftSaving || Boolean(editor.coverPending)}
+        classNames={{ base: 'editor-section-tabs' }}
+      >
+        <Tab key="visual" title="Визуальный" />
+        <Tab key="chordpro" title="ChordPro" />
+        {!songId && !importId ? <Tab key="cover" title="Кавер" /> : null}
+        {!songId && !importId ? <Tab key="translation" title="Перевод" /> : null}
+      </Tabs>
+      {songId && (editor.isCover || editor.isTranslation) && <div role="status">
+        {editor.documentMode === 'original' ? <p>Слова, аккорды и структура загружены из оригинала: <Link href={`/song/${editor.sourceSongId}`}>{editor.sourceTitle}</Link>. После сохранения правок документа кавер будет использовать собственную копию. Сохранение остальных сведений не отключает наследование.</p> : <p>Используется собственный документ этой версии.</p>}
+        <p>Сохранение изменяет только карточку версии (UUID: {songId}). Оригинал не изменяется.</p>
+        {editor.documentMode === 'original' && documentSources.length > 1 && <label>Источник для редактирования <Select aria-label="Источник для редактирования" selectedKeys={[editor.sourceSongId]} isDisabled={draftSaving || savedDocumentMode('original', baselineDocument, createSongDocument(editor)) === 'own'} onChange={event => { const params = new URLSearchParams(searchParams); params.set('sourceId', event.target.value); setSearchParams(params, { replace: true }) }}>{documentSources.filter((item, index, list) => list.findIndex(other => other.songId === item.songId) === index).map(item => <SelectItem key={item.songId}>{item.title}</SelectItem>)}</Select></label>}
+      </div>}
+      <div className="editor-workbench">
+        <section className="editor-main editor-workspace" aria-label="Текст и структура песни">
+          {!versionMode && <div className="editor-toolbar">
+            <div className="editor-toolbar-group">
+              <Dropdown isOpen={chordMenuOpen} onOpenChange={setChordMenuOpen} placement="bottom-start">
+                <DropdownTrigger><Button data-ui-plain className="editor-outline-button"><Plus size={18} /> Аккорд</Button></DropdownTrigger>
+                <DropdownMenu aria-label="Выбрать аккорд" classNames={{ list: 'chord-menu' }} onAction={addChord}>
+                  {CHORDS.map(chord => <DropdownItem key={chord}>{chord}</DropdownItem>)}
+                </DropdownMenu>
+              </Dropdown>
+              <Button data-ui-plain className="editor-outline-button" type="button" onClick={() => importInput.current?.click()} onDragOver={allowFileDrop} onDrop={event => selectDroppedFile(event, chordProFormats, importChordPro)}>
+                <Upload size={18} /> Выбрать или перетащить ChordPro
+              </Button>
+              <input ref={importInput} type="file" hidden accept={chordProFormats} onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                importChordPro(file)
+              }} />
+            </div>
+            <div className="editor-toolbar-group editor-history-controls">
+              <Button data-ui-plain className="editor-icon-button" type="button" onClick={undo} isDisabled={!historyAvailability.undo} aria-label="Отменить действие" title="Отменить (Ctrl/Cmd+Z)"><Undo2 size={20} /></Button>
+              <Button data-ui-plain className="editor-icon-button" type="button" onClick={redo} isDisabled={!historyAvailability.redo} aria-label="Повторить действие" title="Повторить (Ctrl/Cmd+Y)"><Redo2 size={20} /></Button>
+            </div>
+          </div>}
+          {importError && <p className="editor-import-error" role="alert">{importError}</p>}
+          {versionMode ? (
+            <section aria-label="Оригинал версии">
+              <h2>Выберите оригинальную версию трека</h2>
+              <OriginalSearch selected={editor.coverOriginal} onSelect={song => commit(value => ({ ...value, coverOriginal: song }))} busy={draftSaving || Boolean(editor.coverPending)} />
+              <ApiState state={coverOriginalState} />
+              {coverOriginalState.data && <div aria-label="Предпросмотр оригинала">
+                {coverOriginalState.data.document.performanceOrder.map(appearance => {
+                  const section = coverOriginalState.data.document.sections.find(item => item.id === appearance.sectionId)
+                  return <section key={appearance.id}><h3>{section.label}</h3>{section.lines.map(line => <pre key={line.id} style={{ whiteSpace: 'pre-wrap' }}>{line.chords.map(chord => chord.symbol).join(' ')}{line.chords.length ? '\n' : ''}{line.text}</pre>)}</section>
+                })}
+              </div>}
+            </section>
+          ) : mode === 'chordpro' ? (
+            <label className="chordpro-editor-label">
+              ChordPro
+              <Textarea disableAutosize classNames={{ inputWrapper: "ui-field-frame", input: "chordpro-editor" }} value={chordSource} onChange={(event) => { chordSourceRef.current = event.target.value; setChordSource(event.target.value) }} spellCheck="false" />
+            </label>
+          ) : (
+            <div className={creating ? "editor-document" : undefined}>
+              <div className="editor-sections" aria-label="Секции песни">
+                {editor.sections.map((section) => (
+                  <article
+                    key={section.id}
+                    className={`editor-section-card${draggedSectionId === section.id ? ' dragging' : ''}`}
+                    draggable={!chordDrag}
+                    onDragStart={() => setDraggedSectionId(section.id)}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={() => reorderSections(draggedSectionId, section.id)}
+                    onDragEnd={() => setDraggedSectionId(null)}
+                    onFocus={() => {
+                      if (editorRef.current.activeSectionId !== section.id) commit((value) => ({ ...value, activeSectionId: section.id }))
+                    }}
+                  >
+                    <header className="editor-section-heading">
+                      <GripVertical className="section-drag-handle" size={17} aria-label="Перетащите, чтобы изменить порядок" />
+                      <Input classNames={{ inputWrapper: "ui-field-frame", input: "section-name-input" }} aria-label="Название секции" value={section.name} onChange={(event) => renameSection(section.id, event.target.value)} />
+                      <span className="section-line-count">{section.lines.length} {lineCountLabel(section.lines.length)}</span>
+                      <Button data-ui-plain className="editor-icon-button section-collapse-button" type="button" onClick={() => toggleCollapsed(section.id)} aria-label={section.collapsed ? 'Развернуть секцию' : 'Свернуть секцию'} aria-expanded={!section.collapsed}>
+                        <ChevronDown size={20} />
+                      </Button>
+                      <Dropdown placement="bottom-end">
+                        <DropdownTrigger>
+                          <Button data-ui-plain className="editor-icon-button" aria-label={`Действия для секции ${section.name}`}>
+                            <MoreHorizontal size={20} />
+                          </Button>
+                        </DropdownTrigger>
+                        <DropdownMenu aria-label="Действия для секции">
+                          <DropdownItem key="line" onPress={() => addLine(section.id)}>Добавить строку</DropdownItem>
+                          <DropdownItem key="duplicate" onPress={() => duplicateSection(section.id)}>Дублировать секцию</DropdownItem>
+                          {editor.sections.length > 1 ? <DropdownItem key="delete" color="danger" onPress={() => deleteSection(section.id)}>Удалить секцию</DropdownItem> : null}
+                        </DropdownMenu>
+                      </Dropdown>
+                    </header>
+                    {!section.collapsed && (
+                      <div className="editor-section-content">
+                        {section.lines.map((line) => (
+                          <div className="editor-lyric-row" key={line.id}>
+                            <div className={`editor-chord-row${line.text.trim() ? '' : ' editor-chord-row-instrumental'}`} aria-label={line.chords.length ? `Аккорды: ${line.chords.map((chord) => chord.name).join(', ')}` : undefined}>
+                              {line.chords.map((chord) => (
+                                <span className={`editor-chord-chip${chordDrag?.chordId === chord.id ? ' chord-dragging' : ''}`} key={chord.id}
+                                  onPointerDown={(event) => startChordDrag(event, section.id, line, chord)}
+                                  onPointerMove={moveChordDrag}
+                                  onPointerUp={finishChordDrag}
+                                  onPointerCancel={(event) => finishChordDrag(event, true)}
+                                  onLostPointerCapture={(event) => finishChordDrag(event, true)}
+                                  onDragStart={(event) => { event.preventDefault(); event.stopPropagation() }}>
+                                  <span className="editor-chord-prefix" aria-hidden="true">{line.text.slice(0, chordDrag?.chordId === chord.id ? chordDrag.position : chord.position)}</span>
+                                  <span className="editor-chord-label">{chord.name}</span>
+                                  <Button data-ui-plain type="button" aria-label={`Удалить аккорд ${chord.name}`} onClick={() => commit((value) => updateLineInSection(value, section.id, line.id, (item) => ({ ...item, chords: item.chords.filter((entry) => entry.id !== chord.id) })))}><X size={11} /></Button>
+                                </span>
+                              ))}
+                            </div>
+                            <Input classNames={{ inputWrapper: "ui-field-frame", input: "editor-lyric-input" }}
+                              ref={(element) => { if (element) lineInputs.current[line.id] = element }}
+                              value={line.text}
+                              placeholder="Введите строку песни"
+                              aria-label={`Строка песни ${section.name}`}
+                              onFocus={(event) => {
+                                commit((value) => ({ ...value, activeSectionId: section.id }))
+                                lastFocus.current = { sectionId: section.id, lineId: line.id, position: event.target.selectionStart ?? 0 }
+                              }}
+                              onSelect={(event) => { lastFocus.current = { sectionId: section.id, lineId: line.id, position: event.target.selectionStart ?? 0 } }}
+                              onChange={(event) => commit((value) => updateLineInSection(value, section.id, line.id, (item) => ({
+                                ...item,
+                                text: event.target.value,
+                                chords: item.chords.map((chord) => ({ ...chord, position: Math.min(chord.position, event.target.value.length) })),
+                              })))}
+                              onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                  event.preventDefault()
+                                  addLine(section.id)
+                                }
+                              }}
+                            />
+                          </div>
+                        ))}
+                        <Button data-ui-plain className="editor-add-line" type="button" onClick={() => addLine(section.id)}><Plus size={15} /> Добавить строку</Button>
+                      </div>
+                    )}
+                  </article>
+                ))}
+              </div>
+              <section className="composition-section" aria-labelledby="composition-title">
+                <div className="composition-heading">
+                  <h2 id="composition-title">Структура композиции</h2>
+                </div>
+                <div className="composition-layout">
+                  <div className="composition-column">
+                    <h3 id="composition-order-title">Порядок исполнения</h3>
+                    <ol className="composition-track" aria-labelledby="composition-order-title">
+                      {editor.composition.map((item, index) => {
+                        const section = editor.sections.find((candidate) => candidate.id === item.sectionId)
+                        if (!section) return null
+                        const selected = editor.selectedSequenceId === item.id
+                        return (
+                          <li
+                            key={item.id}
+                            draggable
+                            className={draggedSequenceId === item.id ? 'composition-row is-dragging' : 'composition-row'}
+                            onDragStart={event => {
+                              event.dataTransfer.setData('application/x-livechords-sequence', item.id)
+                              event.dataTransfer.effectAllowed = 'move'
+                              setDraggedSequenceId(item.id)
+                            }}
+                            onDragOver={event => {
+                              if (!draggedSequenceId) return
+                              event.preventDefault()
+                              event.dataTransfer.dropEffect = 'move'
+                            }}
+                            onDrop={event => {
+                              if (!draggedSequenceId) return
+                              event.preventDefault()
+                              reorderSequence(event.dataTransfer.getData('application/x-livechords-sequence'), item.id)
+                              setDraggedSequenceId(null)
+                            }}
+                            onDragEnd={() => setDraggedSequenceId(null)}
+                          >
+                            <GripVertical size={17} aria-hidden="true" />
+                            <Button data-ui-plain type="button" className={`composition-chip${selected ? ' selected' : ''}`}
+                              onPress={() => commit(value => ({ ...value, selectedSequenceId: item.id, activeSectionId: item.sectionId }))}
+                              aria-pressed={selected}>
+                              <span>{index + 1}</span> {section.name || 'Секция'}
+                            </Button>
+                          </li>
+                        )
+                      })}
+                    </ol>
+                    {!editor.composition.length && <p className="composition-empty">Добавьте секции из списка. Одну секцию можно добавить несколько раз.</p>}
+                    <div className="composition-actions">
+                      <Button data-ui-plain className="editor-outline-button square" type="button" onPress={() => moveSequence(-1)} isDisabled={selectedSequenceIndex <= 0} aria-label="Переместить раньше"><ChevronUp size={18} /></Button>
+                      <Button data-ui-plain className="editor-outline-button square" type="button" onPress={() => moveSequence(1)} isDisabled={!selectedSequence || selectedSequenceIndex === editor.composition.length - 1} aria-label="Переместить позже"><ChevronDown size={18} /></Button>
+                      <Button data-ui-plain className="editor-outline-button" type="button" onPress={repeatSequence} isDisabled={!selectedSequence}><Repeat2 size={17} /> Повторить</Button>
+                      <Button data-ui-plain className="editor-outline-button danger-outline" type="button" onPress={removeSequenceLink} isDisabled={!selectedSequence}><Trash2 size={16} /> Убрать из порядка</Button>
+                    </div>
+                  </div>
+                  <div className="composition-column">
+                    <div className="composition-library-heading">
+                      <h3>Секции песни</h3>
+                      <Dropdown placement="bottom-end">
+                        <DropdownTrigger><Button data-ui-plain type="button" className="editor-outline-button"><Plus size={17} /> Создать секцию</Button></DropdownTrigger>
+                        <DropdownMenu aria-label="Тип секции" onAction={addSection}>
+                          {SECTION_TYPES.map(type => <DropdownItem key={type}>{type}</DropdownItem>)}
+                        </DropdownMenu>
+                      </Dropdown>
+                    </div>
+                    <div className="composition-add-links" aria-label="Добавить секцию в порядок исполнения">
+                      {editor.sections.map((section) => (
+                        <Button data-ui-plain key={section.id} className="editor-outline-button" type="button"
+                          onPress={() => addCompositionLink(section.id)} aria-label={`Добавить в порядок: ${section.name || 'Секция'}`}>
+                          <Plus size={17} /> {section.name || 'Секция'}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                {editor.structureText.trim() && <p className="composition-note">{editor.structureText}</p>}
+              </section>
+            </div>
+          )}
+        </section>
+      </div>
+    </>
+  )
+
   return (
-    <main className="page-container editor-page song-editor-page">
+    <main className={`page-container editor-page song-editor-page${creating ? " editor-create" : ""}`}>
       <div className="page-title-row editor-page-title">
         <div>
           <h1>Редактор песни</h1>
@@ -964,6 +1389,7 @@ export default function Editor() {
             <p role={draftError ? 'alert' : 'status'}>{draftSaving ? 'Сохранение…' : draftError || draftMessage}</p>
           )}
         </div>
+        {creating && titleField}
         <div className="editor-header-actions">
           {songId && <Button data-ui-plain type="button" className="editor-outline-button danger-outline" onClick={deleteCurrentSong} isDisabled={songDeleting || draftSaving}>
             <Trash2 size={16} /> {songDeleting ? 'Удаление…' : 'Удалить песню'}
@@ -990,6 +1416,26 @@ export default function Editor() {
       {importId && importWarnings.length > 0 && <Accordion isCompact><AccordionItem key="section" title={<> Предупреждения по аккордам ({importWarnings.length})</>}><ul>{importWarnings.map((warning, index) => <li key={index}>{warning.symbol} — проверьте аккорд. Секция: {warning.sectionId}, строка: {warning.lineId}.</li>)}</ul></AccordionItem></Accordion>}
       {editor.coverPending && <p role="status">Карточка версии уже сохранена с установленным признаком. Повтор добавит только связь с оригиналом. <Link href={`/song/${editor.coverPending.songId}`}>Открыть сохранённую карточку</Link></p>}
       <fieldset ref={stepsRef} disabled={draftSaving || Boolean(editor.coverPending)} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+      {creating ? (
+        <div className="editor-create-layout editor-settings editor-details-fields">
+          <div className="editor-tab-fields">
+            <section className="music-settings" aria-label="Музыкальные параметры">
+              {artistField}
+              {!versionMode && <>{keyField}{rhythmFields}</>}
+              <ApiState state={artistState} empty={false} />
+            </section>
+            {lyrics}
+          </div>
+          <aside className="editor-tab-fields editor-properties">
+            <h2>Свойства песни</h2>
+            {properties}
+            <Accordion isCompact className="editor-accordion" itemClasses={{ trigger: "editor-accordion-trigger", content: "editor-accordion-body" }}>
+              <AccordionItem key="audio" title="Аудиодорожка">{audioControls}</AccordionItem>
+            </Accordion>
+            {media}
+          </aside>
+        </div>
+      ) : <>
       <Tabs
         aria-label="Шаги настройки песни"
         variant="underlined"
@@ -1010,411 +1456,38 @@ export default function Editor() {
         <Tab key="details" title="1. Данные о песне">
           <div className="editor-settings editor-tab-fields editor-details-fields">
             <section className="editor-metadata" aria-label="Основные сведения о песне">
-              <label className="editor-title-field">
-                Название песни
-                <Input size="sm" variant="bordered" aria-label="Название песни" value={editor.title} onChange={(event) => commit((value) => ({ ...value, title: event.target.value }))} placeholder="Например, Свет внутри" />
-              </label>
-              <label>
-                Исполнитель
-                <Select size="sm" aria-label="Исполнитель" selectedKeys={[editor.artistId]} onChange={(event) => commit((value) => ({ ...value, artistId: event.target.value }))}>
-                  <SelectItem key="">{editor.artistName && !editor.artistId ? `${editor.artistName} — из архива, проверьте перед сохранением` : 'Выберите исполнителя'}</SelectItem>
-                  {editor.artistId && editor.artistName && !artists.some(artist => artist.id === editor.artistId) && <SelectItem key={editor.artistId}>{editor.artistName}</SelectItem>}
-                  {artists.map((artist) => <SelectItem key={artist.id}>{artist.name}</SelectItem>)}
-                </Select>
-              </label>
+              {titleField}
+              {artistField}
               {importId && !editor.artistId && <label>
                 Имя исполнителя из архива
                 <Input size="sm" variant="bordered" aria-label="Имя исполнителя из архива" value={editor.artistName ?? ''} maxLength={200} onChange={event => commit(value => ({ ...value, artistName: event.target.value }))} placeholder="Можно выбрать исполнителя в списке выше" />
               </label>}
-              <label>
-                Язык песни
-                <Select size="sm" aria-label="Язык песни" selectedKeys={[editor.languageId]} onChange={(event) => commit((value) => ({ ...value, languageId: event.target.value }))}>
-                  <SelectItem key="">Выберите язык</SelectItem>
-                  {languages.map((language) => <SelectItem key={language.id}>{language.name}</SelectItem>)}
-                </Select>
-              </label>
-              <AlbumPicker key={loadKey ?? 'new'} selected={selectedAlbum}
-                onSelect={album => {
-                  setAlbumChoice(album ? { loadKey, album } : null)
-                  if (album) setNewAlbumChoice(null)
-                }}
-                disabled={draftSaving || songDeleting || Boolean(pendingAlbum)} />
-              {!songId && !editor.coverPending && !pendingAlbum && <>
-                {newAlbum && <div>
-                  <p>При публикации будет создан альбом «{newAlbum.album.title}».</p>
-                  <Button size="sm" variant="light" onPress={() => setNewAlbumChoice(null)} isDisabled={draftSaving}>Убрать новый альбом</Button>
-                </div>}
-                <Button variant="light" onPress={() => setAlbumDialogKey(loadKey)} isDisabled={draftSaving || songDeleting}>
-                  {newAlbum ? 'Изменить новый альбом' : 'Создать альбом при публикации'}
-                </Button>
-                <Modal isOpen={albumDialogKey === loadKey} onClose={() => setAlbumDialogKey(undefined)} scrollBehavior="inside">
-                  <ModalContent>
-                    <ModalHeader>Создать альбом при публикации</ModalHeader>
-                    <ModalBody>
-                      <AlbumForm session={session} initial={newAlbum} onPrepare={details => {
-                        setNewAlbumChoice({ loadKey, details })
-                        setAlbumChoice(null)
-                        setAlbumDialogKey(undefined)
-                      }} />
-                    </ModalBody>
-                  </ModalContent>
-                </Modal>
-              </>}
+              {albumFields}
               <ApiState state={artistState} empty={false} />
-              <ApiState state={languageState} empty={false} />
             </section>
 
           {!versionMode && <section className="music-settings" aria-labelledby="music-settings-title">
             <h2 id="music-settings-title">Музыкальные параметры</h2>
-            <label>
-              Темп, BPM
-              <Input size="sm" variant="bordered" type="number" aria-label="Темп, BPM" min="20" max="300" value={editor.bpm} onChange={(event) => commit((value) => ({ ...value, bpm: event.target.value }))} />
-            </label>
-            <label>
-              Размер
-              <Select size="sm" aria-label="Размер" selectedKeys={[editor.timeSignature]} onChange={(event) => commit((value) => ({ ...value, timeSignature: event.target.value }))}>
-                {['2/4', '3/4', '4/4', '5/4', '6/8', '7/8', '12/8'].map((meter) => <SelectItem key={meter}>{meter}</SelectItem>)}
-              </Select>
-            </label>
-            <label>
-              Тональность
-              <Select size="sm" aria-label="Тональность" selectedKeys={[editor.key]} onChange={(event) => commit((value) => ({ ...value, key: event.target.value }))}>
-                {KEYS.map((key) => <SelectItem key={key}>{key}</SelectItem>)}
-              </Select>
-            </label>
+            {rhythmFields}
+            {keyField}
           </section>}
 
-          <SongMetadataEditor key={`${songId ?? 'new'}:${session.profileId}`} songId={songId} session={session}
-            fields={editor.metadataFields} onChange={!songId ? fields => commit(value => ({ ...value, metadataFields: fields })) : undefined}
-            disabled={draftSaving || songDeleting}
-            hasOtherChanges={() => Boolean(coverFile || audioFile || (mode === 'chordpro' && chordSourceRef.current !== initialChordSource.current) || JSON.stringify(toProposal(editorRef.current)) !== baselineProposal.current)} />
-          {!versionMode && <>
-          <Accordion isCompact className="editor-accordion" itemClasses={{ trigger: "editor-accordion-trigger", content: "editor-accordion-body" }}><AccordionItem key="section" title="Авторы и участники">
-            <div className="editor-accordion-content editor-people-list">
-              {(editor.people ?? []).map((person) => (
-                <div className="editor-person-row" key={person.id}>
-                  <Select selectedKeys={[person.role]} onChange={(event) => commit((value) => ({ ...value, people: value.people.map((item) => item.id === person.id ? { ...item, role: event.target.value } : item) }))} aria-label="Роль участника">
-                    {['Автор текста', 'Автор музыки', 'Аранжировщик', 'Участник'].map((role) => <SelectItem key={role}>{role}</SelectItem>)}
-                  </Select>
-                  <Input variant="bordered" value={person.name} placeholder="Имя" onChange={(event) => commit((value) => ({ ...value, people: value.people.map((item) => item.id === person.id ? { ...item, name: event.target.value } : item) }))} aria-label="Имя автора или участника" />
-                  {(editor.people ?? []).length > 1 && <Button data-ui-plain className="editor-icon-button" type="button" aria-label="Удалить участника" onClick={() => commit((value) => ({ ...value, people: value.people.filter((item) => item.id !== person.id) }))}><X size={15} /></Button>}
-                </div>
-              ))}
-              <Button data-ui-plain className="editor-text-button" type="button" onClick={() => addPerson()}><Plus size={15} /> Добавить участника</Button>
-            </div>
-          </AccordionItem></Accordion>
-
-          <Accordion isCompact className="editor-accordion" itemClasses={{ trigger: "editor-accordion-trigger", content: "editor-accordion-body" }}><AccordionItem key="section" title="Переводы">
-            <div className="editor-accordion-content editor-translations-list">
-              {(editor.translations ?? []).map((translation) => (
-                <div className="editor-translation" key={translation.id}>
-                  <div className="editor-translation-heading">
-                    <Select selectedKeys={[translation.languageId]} onChange={(event) => commit((value) => ({ ...value, translations: value.translations.map((item) => item.id === translation.id ? { ...item, languageId: event.target.value } : item) }))} aria-label="Язык перевода">
-                      <SelectItem key="">Язык перевода</SelectItem>
-                      {languages.map((language) => <SelectItem key={language.id}>{language.name}</SelectItem>)}
-                    </Select>
-                    <Button data-ui-plain className="editor-icon-button" type="button" aria-label="Удалить перевод" onClick={() => commit((value) => ({ ...value, translations: value.translations.filter((item) => item.id !== translation.id) }))}><X size={15} /></Button>
-                  </div>
-                  <Textarea disableAutosize variant="bordered" value={translation.text} placeholder="Текст перевода" onChange={(event) => commit((value) => ({ ...value, translations: value.translations.map((item) => item.id === translation.id ? { ...item, text: event.target.value } : item) }))} />
-                </div>
-              ))}
-              <Button data-ui-plain className="editor-text-button" type="button" onClick={addTranslation}><Plus size={15} /> Добавить перевод</Button>
-            </div>
-          </AccordionItem></Accordion>
-
-          </>}
+          {properties}
           </div>
         </Tab>
         <Tab key="lyrics" title="2. Слова и аккорды">
-          <Tabs
-            aria-label="Режим редактора"
-            selectedKey={mode}
-            onSelectionChange={switchMode}
-            isDisabled={draftSaving || Boolean(editor.coverPending)}
-            classNames={{ base: 'editor-section-tabs' }}
-          >
-            <Tab key="visual" title="Визуальный" />
-            <Tab key="chordpro" title="ChordPro" />
-            {!songId && !importId ? <Tab key="cover" title="Кавер" /> : null}
-            {!songId && !importId ? <Tab key="translation" title="Перевод" /> : null}
-          </Tabs>
-          {songId && (editor.isCover || editor.isTranslation) && <div role="status">
-            {editor.documentMode === 'original' ? <p>Слова, аккорды и структура загружены из оригинала: <Link href={`/song/${editor.sourceSongId}`}>{editor.sourceTitle}</Link>. После сохранения правок документа кавер будет использовать собственную копию. Сохранение остальных сведений не отключает наследование.</p> : <p>Используется собственный документ этой версии.</p>}
-            <p>Сохранение изменяет только карточку версии (UUID: {songId}). Оригинал не изменяется.</p>
-            {editor.documentMode === 'original' && documentSources.length > 1 && <label>Источник для редактирования <Select aria-label="Источник для редактирования" selectedKeys={[editor.sourceSongId]} isDisabled={draftSaving || savedDocumentMode('original', baselineDocument, createSongDocument(editor)) === 'own'} onChange={event => { const params = new URLSearchParams(searchParams); params.set('sourceId', event.target.value); setSearchParams(params, { replace: true }) }}>{documentSources.filter((item, index, list) => list.findIndex(other => other.songId === item.songId) === index).map(item => <SelectItem key={item.songId}>{item.title}</SelectItem>)}</Select></label>}
-          </div>}
-          <div className="editor-workbench">
-            <section className="editor-main editor-workspace" aria-label="Текст и структура песни">
-              {!versionMode && <div className="editor-toolbar">
-                <div className="editor-toolbar-group">
-                  <Dropdown isOpen={chordMenuOpen} onOpenChange={setChordMenuOpen} placement="bottom-start">
-                    <DropdownTrigger><Button data-ui-plain className="editor-outline-button"><Plus size={18} /> Аккорд</Button></DropdownTrigger>
-                    <DropdownMenu aria-label="Выбрать аккорд" classNames={{ list: 'chord-menu' }} onAction={addChord}>
-                      {CHORDS.map(chord => <DropdownItem key={chord}>{chord}</DropdownItem>)}
-                    </DropdownMenu>
-                  </Dropdown>
-                  <Button data-ui-plain className="editor-outline-button" type="button" onClick={() => importInput.current?.click()} onDragOver={allowFileDrop} onDrop={event => selectDroppedFile(event, chordProFormats, importChordPro)}>
-                    <Upload size={18} /> Выбрать или перетащить ChordPro
-                  </Button>
-                  <input ref={importInput} type="file" hidden accept={chordProFormats} onChange={(event) => {
-                    const file = event.target.files?.[0]
-                    event.target.value = ''
-                    importChordPro(file)
-                  }} />
-                </div>
-                <div className="editor-toolbar-group editor-history-controls">
-                  <Button data-ui-plain className="editor-icon-button" type="button" onClick={undo} isDisabled={!historyAvailability.undo} aria-label="Отменить действие" title="Отменить (Ctrl/Cmd+Z)"><Undo2 size={20} /></Button>
-                  <Button data-ui-plain className="editor-icon-button" type="button" onClick={redo} isDisabled={!historyAvailability.redo} aria-label="Повторить действие" title="Повторить (Ctrl/Cmd+Y)"><Redo2 size={20} /></Button>
-                </div>
-
-              </div>}
-
-              {importError && <p className="editor-import-error" role="alert">{importError}</p>}
-              {versionMode ? (
-                <section aria-label="Оригинал версии">
-                  <h2>Выберите оригинальную версию трека</h2>
-                  <OriginalSearch selected={editor.coverOriginal} onSelect={song => commit(value => ({ ...value, coverOriginal: song }))} busy={draftSaving || Boolean(editor.coverPending)} />
-                  <ApiState state={coverOriginalState} />
-                  {coverOriginalState.data && <div aria-label="Предпросмотр оригинала">
-                    {coverOriginalState.data.document.performanceOrder.map(appearance => {
-                      const section = coverOriginalState.data.document.sections.find(item => item.id === appearance.sectionId)
-                      return <section key={appearance.id}><h3>{section.label}</h3>{section.lines.map(line => <pre key={line.id} style={{ whiteSpace: 'pre-wrap' }}>{line.chords.map(chord => chord.symbol).join(' ')}{line.chords.length ? '\n' : ''}{line.text}</pre>)}</section>
-                    })}
-                  </div>}
-                </section>
-              ) : mode === 'chordpro' ? (
-                <label className="chordpro-editor-label">
-                  ChordPro
-                  <Textarea disableAutosize classNames={{ inputWrapper: "ui-field-frame", input: "chordpro-editor" }} value={chordSource} onChange={(event) => { chordSourceRef.current = event.target.value; setChordSource(event.target.value) }} spellCheck="false" />
-                </label>
-              ) : (
-                <>
-                  <div className="editor-sections" aria-label="Секции песни">
-                    {editor.sections.map((section) => (
-                      <article
-                        key={section.id}
-                        className={`editor-section-card${draggedSectionId === section.id ? ' dragging' : ''}`}
-                        draggable={!chordDrag}
-                        onDragStart={() => setDraggedSectionId(section.id)}
-                        onDragOver={(event) => event.preventDefault()}
-                        onDrop={() => reorderSections(draggedSectionId, section.id)}
-                        onDragEnd={() => setDraggedSectionId(null)}
-                        onFocus={() => {
-                          if (editorRef.current.activeSectionId !== section.id) commit((value) => ({ ...value, activeSectionId: section.id }))
-                        }}
-                      >
-                        <header className="editor-section-heading">
-                          <GripVertical className="section-drag-handle" size={17} aria-label="Перетащите, чтобы изменить порядок" />
-                          <Input classNames={{ inputWrapper: "ui-field-frame", input: "section-name-input" }} aria-label="Название секции" value={section.name} onChange={(event) => renameSection(section.id, event.target.value)} />
-                          <span className="section-line-count">{section.lines.length} {lineCountLabel(section.lines.length)}</span>
-                          <Button data-ui-plain className="editor-icon-button section-collapse-button" type="button" onClick={() => toggleCollapsed(section.id)} aria-label={section.collapsed ? 'Развернуть секцию' : 'Свернуть секцию'} aria-expanded={!section.collapsed}>
-                            <ChevronDown size={20} />
-                          </Button>
-                          <Dropdown placement="bottom-end">
-                            <DropdownTrigger>
-                              <Button data-ui-plain className="editor-icon-button" aria-label={`Действия для секции ${section.name}`}>
-                                <MoreHorizontal size={20} />
-                              </Button>
-                            </DropdownTrigger>
-                            <DropdownMenu aria-label="Действия для секции">
-                              <DropdownItem key="line" onPress={() => addLine(section.id)}>Добавить строку</DropdownItem>
-                              <DropdownItem key="duplicate" onPress={() => duplicateSection(section.id)}>Дублировать секцию</DropdownItem>
-                              {editor.sections.length > 1 ? <DropdownItem key="delete" color="danger" onPress={() => deleteSection(section.id)}>Удалить секцию</DropdownItem> : null}
-                            </DropdownMenu>
-                          </Dropdown>
-                        </header>
-                        {!section.collapsed && (
-                          <div className="editor-section-content">
-                            {section.lines.map((line) => (
-                              <div className="editor-lyric-row" key={line.id}>
-                                <div className={`editor-chord-row${line.text.trim() ? '' : ' editor-chord-row-instrumental'}`} aria-label={line.chords.length ? `Аккорды: ${line.chords.map((chord) => chord.name).join(', ')}` : undefined}>
-                                  {line.chords.map((chord) => (
-                                    <span className={`editor-chord-chip${chordDrag?.chordId === chord.id ? ' chord-dragging' : ''}`} key={chord.id}
-                                      onPointerDown={(event) => startChordDrag(event, section.id, line, chord)}
-                                      onPointerMove={moveChordDrag}
-                                      onPointerUp={finishChordDrag}
-                                      onPointerCancel={(event) => finishChordDrag(event, true)}
-                                      onLostPointerCapture={(event) => finishChordDrag(event, true)}
-                                      onDragStart={(event) => { event.preventDefault(); event.stopPropagation() }}>
-                                      <span className="editor-chord-prefix" aria-hidden="true">{line.text.slice(0, chordDrag?.chordId === chord.id ? chordDrag.position : chord.position)}</span>
-                                      <span className="editor-chord-label">{chord.name}</span>
-                                      <Button data-ui-plain type="button" aria-label={`Удалить аккорд ${chord.name}`} onClick={() => commit((value) => updateLineInSection(value, section.id, line.id, (item) => ({ ...item, chords: item.chords.filter((entry) => entry.id !== chord.id) })))}><X size={11} /></Button>
-                                    </span>
-                                  ))}
-                                </div>
-                                <Input classNames={{ inputWrapper: "ui-field-frame", input: "editor-lyric-input" }}
-                                  ref={(element) => { if (element) lineInputs.current[line.id] = element }}
-                                  value={line.text}
-                                  placeholder="Введите строку песни"
-                                  aria-label={`Строка песни ${section.name}`}
-                                  onFocus={(event) => {
-                                    commit((value) => ({ ...value, activeSectionId: section.id }))
-                                    lastFocus.current = { sectionId: section.id, lineId: line.id, position: event.target.selectionStart ?? 0 }
-                                  }}
-                                  onSelect={(event) => { lastFocus.current = { sectionId: section.id, lineId: line.id, position: event.target.selectionStart ?? 0 } }}
-                                  onChange={(event) => commit((value) => updateLineInSection(value, section.id, line.id, (item) => ({
-                                    ...item,
-                                    text: event.target.value,
-                                    chords: item.chords.map((chord) => ({ ...chord, position: Math.min(chord.position, event.target.value.length) })),
-                                  })))}
-                                  onKeyDown={(event) => {
-                                    if (event.key === 'Enter') {
-                                      event.preventDefault()
-                                      addLine(section.id)
-                                    }
-                                  }}
-                                />
-                              </div>
-                            ))}
-                            <Button data-ui-plain className="editor-add-line" type="button" onClick={() => addLine(section.id)}><Plus size={15} /> Добавить строку</Button>
-                          </div>
-                        )}
-                      </article>
-                    ))}
-                  </div>
-
-                  <section className="composition-section" aria-labelledby="composition-title">
-                    <div className="composition-heading">
-                      <h2 id="composition-title">Структура композиции</h2>
-                    </div>
-                    <div className="composition-layout">
-                      <div className="composition-column">
-                        <h3 id="composition-order-title">Порядок исполнения</h3>
-                        <ol className="composition-track" aria-labelledby="composition-order-title">
-                          {editor.composition.map((item, index) => {
-                            const section = editor.sections.find((candidate) => candidate.id === item.sectionId)
-                            if (!section) return null
-                            const selected = editor.selectedSequenceId === item.id
-                            return (
-                              <li
-                                key={item.id}
-                                draggable
-                                className={draggedSequenceId === item.id ? 'composition-row is-dragging' : 'composition-row'}
-                                onDragStart={event => {
-                                  event.dataTransfer.setData('application/x-livechords-sequence', item.id)
-                                  event.dataTransfer.effectAllowed = 'move'
-                                  setDraggedSequenceId(item.id)
-                                }}
-                                onDragOver={event => {
-                                  if (!draggedSequenceId) return
-                                  event.preventDefault()
-                                  event.dataTransfer.dropEffect = 'move'
-                                }}
-                                onDrop={event => {
-                                  if (!draggedSequenceId) return
-                                  event.preventDefault()
-                                  reorderSequence(event.dataTransfer.getData('application/x-livechords-sequence'), item.id)
-                                  setDraggedSequenceId(null)
-                                }}
-                                onDragEnd={() => setDraggedSequenceId(null)}
-                              >
-                                <GripVertical size={17} aria-hidden="true" />
-                                <Button data-ui-plain type="button" className={`composition-chip${selected ? ' selected' : ''}`}
-                                  onPress={() => commit(value => ({ ...value, selectedSequenceId: item.id, activeSectionId: item.sectionId }))}
-                                  aria-pressed={selected}>
-                                  <span>{index + 1}</span> {section.name || 'Секция'}
-                                </Button>
-                              </li>
-                            )
-                          })}
-                        </ol>
-                        {!editor.composition.length && <p className="composition-empty">Добавьте секции из списка. Одну секцию можно добавить несколько раз.</p>}
-                        <div className="composition-actions">
-                          <Button data-ui-plain className="editor-outline-button square" type="button" onPress={() => moveSequence(-1)} isDisabled={selectedSequenceIndex <= 0} aria-label="Переместить раньше"><ChevronUp size={18} /></Button>
-                          <Button data-ui-plain className="editor-outline-button square" type="button" onPress={() => moveSequence(1)} isDisabled={!selectedSequence || selectedSequenceIndex === editor.composition.length - 1} aria-label="Переместить позже"><ChevronDown size={18} /></Button>
-                          <Button data-ui-plain className="editor-outline-button" type="button" onPress={repeatSequence} isDisabled={!selectedSequence}><Repeat2 size={17} /> Повторить</Button>
-                          <Button data-ui-plain className="editor-outline-button danger-outline" type="button" onPress={removeSequenceLink} isDisabled={!selectedSequence}><Trash2 size={16} /> Убрать из порядка</Button>
-                        </div>
-                      </div>
-                      <div className="composition-column">
-                        <div className="composition-library-heading">
-                          <h3>Секции песни</h3>
-                          <Dropdown placement="bottom-end">
-                            <DropdownTrigger><Button data-ui-plain type="button" className="editor-outline-button"><Plus size={17} /> Создать секцию</Button></DropdownTrigger>
-                            <DropdownMenu aria-label="Тип секции" onAction={addSection}>
-                              {SECTION_TYPES.map(type => <DropdownItem key={type}>{type}</DropdownItem>)}
-                            </DropdownMenu>
-                          </Dropdown>
-                        </div>
-                        <div className="composition-add-links" aria-label="Добавить секцию в порядок исполнения">
-                          {editor.sections.map((section) => (
-                            <Button data-ui-plain key={section.id} className="editor-outline-button" type="button"
-                              onPress={() => addCompositionLink(section.id)} aria-label={`Добавить в порядок: ${section.name || 'Секция'}`}>
-                              <Plus size={17} /> {section.name || 'Секция'}
-                            </Button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                    {editor.structureText.trim() && <p className="composition-note">{editor.structureText}</p>}
-                  </section>
-                </>
-              )}
-            </section>
-          </div>
+          {lyrics}
         </Tab>
         <Tab key="media" title="3. Медиа">
           <div className="editor-settings editor-tab-fields">
-          <Accordion isCompact className="editor-accordion" itemClasses={{ trigger: "editor-accordion-trigger", content: "editor-accordion-body" }} defaultExpandedKeys={["section"]}><AccordionItem key="section" title="Видео">
-            <div className="editor-accordion-content editor-video-links">
-        {videoFields.map((url, index) => {
-          const invalid = Boolean(url.trim()) && !isHttpVideoUrl(url)
-          return <div className="editor-video-row" key={index}>
-            <label htmlFor={`video-url-${index}`}>
-              Ссылка на YouTube или другое видео {index + 1}
-              <Input variant="bordered" id={`video-url-${index}`} type="url" value={url} placeholder="https://…"
-                aria-invalid={invalid} aria-describedby={invalid ? `video-url-error-${index}` : undefined}
-                onChange={(event) => commit((value) => ({ ...value, videoUrls: videoFields.map((item, position) => position === index ? event.target.value : item) }))} />
-              {invalid && <span id={`video-url-error-${index}`} className="editor-import-error" role="alert">Укажите корректную HTTP/HTTPS-ссылку.</span>}
-            </label>
-            <Button data-ui-plain type="button" className="editor-icon-button" isDisabled={!editor.videoUrls.length} aria-label={`Удалить ссылку на видео ${index + 1}`}
-              onClick={() => commit((value) => ({ ...value, videoUrls: value.videoUrls.filter((_, position) => position !== index) }))}><Trash2 size={18} /></Button>
-          </div>
-        })}
-        <Button data-ui-plain type="button" className="editor-outline-button" onClick={() => commit((value) => ({ ...value, videoUrls: [...videoFields, ''] }))}><Plus size={18} /> Добавить ссылку</Button>
-            </div>
-          </AccordionItem></Accordion>
-          <Accordion isCompact className="editor-accordion" itemClasses={{ trigger: "editor-accordion-trigger", content: "editor-accordion-body" }} defaultExpandedKeys={["section"]}><AccordionItem key="section" title="Музыкальные сервисы">
-            <div className="editor-accordion-content editor-video-links">
-              {MUSIC_SERVICES.map(service => {
-                const url = editor.musicLinks?.[service.key] ?? ''
-                const invalid = Boolean(url.trim()) && !isMusicLink(service.key, url)
-                return <label key={service.key} htmlFor={`music-link-${service.key}`}>
-                  {service.label}
-                  <Input variant="bordered" id={`music-link-${service.key}`} type="url" value={url} placeholder="Прямая HTTPS-ссылка на трек" aria-invalid={invalid} aria-describedby={invalid ? `music-link-error-${service.key}` : undefined}
-                    onChange={event => commit(value => ({ ...value, musicLinks: { ...value.musicLinks, [service.key]: event.target.value } }))} />
-                  {invalid && <span id={`music-link-error-${service.key}`} className="editor-import-error" role="alert">Укажите HTTPS-ссылку на {service.label}.</span>}
-                </label>
-              })}
-            </div>
-          </AccordionItem></Accordion>
+          {media}
           <Accordion isCompact className="editor-accordion" itemClasses={{ trigger: "editor-accordion-trigger", content: "editor-accordion-body" }} defaultExpandedKeys={["section"]}><AccordionItem key="section" title="Обложка">
-            <div className="editor-accordion-content cover-upload-content">
-              {coverPreview ? <Image removeWrapper className="editor-cover-preview" src={coverPreview} alt="Предпросмотр обложки" /> : <div className="editor-upload-placeholder"><Music2 size={20} /></div>}
-              <input ref={coverInput} type="file" hidden accept={coverFormats} onChange={(event) => {
-                const file = event.target.files?.[0]
-                event.target.value = ''
-                if (file) chooseCover(file)
-              }} />
-              <Button data-ui-plain className="editor-outline-button" type="button" onClick={() => coverInput.current?.click()} onDragOver={allowFileDrop} onDrop={event => selectDroppedFile(event, coverFormats, chooseCover)}><Upload size={17} /> {coverFile ? 'Выбрать или перетащить новую обложку' : 'Выбрать или перетащить обложку'}</Button>
-              {coverFile && <Button data-ui-plain className="editor-icon-button" type="button" aria-label="Убрать обложку" onClick={() => chooseCover(null)}><X size={17} /></Button>}
-              <small>JPG, PNG или WebP · до 10 МБ</small>
-            </div>
+            {coverControls}
           </AccordionItem></Accordion>
 
           <section className="editor-accordion editor-audio-section" aria-labelledby="editor-audio-title">
             <h2 id="editor-audio-title" className="editor-accordion-trigger">Аудиодорожка</h2>
-            <div className="editor-accordion-content">
-              <input ref={audioInput} type="file" hidden accept={audioFormats} onChange={(event) => {
-                const file = event.target.files?.[0]
-                event.target.value = ''
-                if (file) setAudioFile(file)
-              }} />
-              <Button data-ui-plain className="editor-outline-button" type="button" onClick={() => audioInput.current?.click()} onDragOver={allowFileDrop} onDrop={event => selectDroppedFile(event, audioFormats, setAudioFile)}><Upload size={17} /> {audioFile ? 'Выбрать или перетащить новое аудио' : 'Выбрать или перетащить аудио'}</Button>
-              {audioFile && <div className="editor-selected-file"><Music2 size={16} /><span>{audioFile.name}</span><Button data-ui-plain className="editor-icon-button" type="button" aria-label="Убрать аудио" onClick={() => setAudioFile(null)}><X size={15} /></Button></div>}
-              {savedAudio && <p>Сохранённая запись{savedAudio.duration != null ? ` · ${formatDuration(savedAudio.duration)}` : ''}</p>}
-              <small>MP3, WAV (PCM) или OGG (Vorbis) · до 50 МиБ. Выбранная запись загрузится при сохранении; существующая останется, если новую не выбирать.</small>
-            </div>
+            {audioControls}
           </section>
 
           </div>
@@ -1432,6 +1505,7 @@ export default function Editor() {
               Далее
             </Button>}
       </div>
+      </>}
       </fieldset>
       <span className="editor-sr-only" aria-live="polite">{selectedSection ? `Выбрана секция ${selectedSection.name}, позиция ${selectedSequenceIndex + 1} из ${editor.composition.length}` : ''}</span>
       <span className="editor-sr-only" aria-live="polite">{artistName ? `Исполнитель: ${artistName}` : ''}</span>

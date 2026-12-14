@@ -1130,3 +1130,96 @@
   flex-shrink: 0;
   object-fit: cover;
 }
+
+.song-editor-page.editor-create {
+  max-width: 1600px;
+}
+
+.editor-create .editor-page-title {
+  flex-wrap: wrap;
+}
+
+.editor-create .editor-title-field {
+  flex: 1 1 280px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.editor-create-layout,
+.editor-document,
+.editor-release {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.editor-create-layout .editor-tab-fields {
+  align-content: start;
+  min-width: 0;
+}
+
+.editor-create .music-settings {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.editor-properties .song-metadata-editor,
+.editor-properties .song-metadata-editor fieldset {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+}
+
+.editor-properties .editor-release {
+  width: 100%;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 10px;
+}
+
+.editor-properties .cover-upload-content {
+  padding: 0;
+  justify-content: center;
+}
+
+.editor-release :is(.editor-upload-placeholder, .editor-cover-preview) {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.editor-create .editor-properties button,
+.editor-document .composition-section button {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.editor-create .editor-toolbar-group {
+  flex-wrap: wrap;
+}
+
+.editor-document .composition-section {
+  margin-top: 0;
+}
+
+.editor-document .composition-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 700px) {
+  .editor-create .music-settings {
+    grid-template-columns: minmax(0, 2fr) minmax(130px, 1fr) minmax(96px, .7fr) minmax(100px, 1fr);
+  }
+}
+
+@media (min-width: 980px) {
+  .editor-create-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 30%);
+  }
+}
+
+@media (min-width: 1160px), (min-width: 800px) and (max-width: 979px) {
+  .editor-document {
+    grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  }
+}
