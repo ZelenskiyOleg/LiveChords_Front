@@ -26,7 +26,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
-export default function AudioScrubber({ src, currentTime = 0, duration = 0, onSeek }) {
+export default function AudioScrubber({ src, previewPeaks, currentTime = 0, duration = 0, onSeek }) {
   const [data, setData] = useState([])
 
   useEffect(() => {
@@ -64,6 +64,7 @@ export default function AudioScrubber({ src, currentTime = 0, duration = 0, onSe
     return () => { controller.abort() }
   }, [src])
 
+  const peaks = data.length ? data : (previewPeaks ?? data)
   const progress = duration > 0 ? Math.max(0, Math.min(1, currentTime / duration)) : 0
 
   return (
@@ -71,10 +72,10 @@ export default function AudioScrubber({ src, currentTime = 0, duration = 0, onSe
       onPointerDownCapture={event => event.currentTarget.dataset.pointerSeek = 'true'}
       onKeyDownCapture={event => delete event.currentTarget.dataset.pointerSeek}
       onBlurCapture={event => delete event.currentTarget.dataset.pointerSeek}
-      peaks={data} value={progress * duration} onValueChange={onSeek}>
+      peaks={peaks} value={progress * duration} onValueChange={onSeek}>
       <Waveform.Control className="audio-ui-waveform-control" aria-label="Позиция воспроизведения"
         getAriaValueText={value => `${Math.floor(value)} из ${Math.floor(duration)} секунд`}>
-        <Waveform.Canvas className="audio-ui-waveform-canvas" data-ready={data.length > 0}
+        <Waveform.Canvas className="audio-ui-waveform-canvas" data-ready={peaks.length > 0}
           variant="mirror" barWidth={2} barGap={2} />
         <Waveform.Playhead className="audio-ui-waveform-playhead" />
       </Waveform.Control>

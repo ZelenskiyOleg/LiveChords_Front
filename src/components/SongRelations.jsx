@@ -159,6 +159,13 @@ function RelationMenu({ item, busy, onDelete }) {
   </Dropdown>
 }
 
+// A neutral preview until the selected track has been decoded.
+const trackPreview = [
+  .18, .32, .25, .48, .41, .58, .36, .44, .68, .55, .72, .62, .39, .31, .46, .28,
+  .34, .57, .51, .76, .64, .83, .72, .49, .63, .56, .42, .33, .24, .38, .52, .45,
+  .61, .74, .55, .69, .81, .65, .71, .47, .58, .39, .46, .27, .33, .21, .26, .14,
+]
+
 function RelationAudio({ src, title, durationSeconds, songId, eventContext }) {
   const audioRef = useRef(null)
   useSongPlaybackEvents({
@@ -194,7 +201,7 @@ function RelationAudio({ src, title, durationSeconds, songId, eventContext }) {
       <Button data-ui-plain type="button" onClick={toggleAudio} aria-label={playing ? 'Приостановить аудио' : 'Воспроизвести аудио'}>
         {playing ? <Pause size={16} /> : <Play size={16} />}
       </Button>
-      <AudioScrubber src={started ? src : null} currentTime={currentTime} duration={effectiveDuration} onSeek={time => {
+      <AudioScrubber src={started ? src : null} previewPeaks={trackPreview} currentTime={currentTime} duration={effectiveDuration} onSeek={time => {
         if (audioRef.current) audioRef.current.currentTime = time
         setCurrentTime(time)
       }} />
