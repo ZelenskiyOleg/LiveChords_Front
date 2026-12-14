@@ -13,7 +13,7 @@ export default function Feedback() {
         </div>
       </div>
 
-      <div className="editor-form">
+      <div className="editor-form feedback-form">
         <section className="editor-main">
           <div className="editor-fields">
             <label>
