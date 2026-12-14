@@ -122,6 +122,14 @@ button{color:inherit;cursor:pointer}
 .favorites-catalog .song-card>:is(b,small){max-width:100%}
 .pagination{color:#777a72;justify-content:center;align-items:center;gap:16px;padding:30px 0;font-size:12px;display:flex}
 .pagination button{border:1px solid var(--line);background:var(--surface);border-radius:6px;place-items:center;width:34px;height:34px;display:grid}
+.dark .pagination, .dark .pagination :is(a, button) { color: #fff; }
+/* Keep the disabled button dim without fading its arrow. */
+.dark .pagination button:disabled {
+  opacity: 1;
+  background-color: color-mix(in srgb, var(--surface) 50%, transparent);
+  background-clip: padding-box;
+  border-color: color-mix(in srgb, var(--line) 50%, transparent);
+}
 .artist-catalog{grid-template-columns:repeat(4,1fr);gap:22px;padding-top:20px;display:grid}
 .artist-catalog .artist-card{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:14px;font-size:13px}
 .artist-catalog .artist-card img{width:50px;height:50px}
@@ -300,7 +308,12 @@ button{color:inherit;cursor:pointer}
 .editor-settings{flex-direction:column;gap:14px;display:flex}
 .editor-settings h2{margin:0 0 4px;font-size:14px}
 .upload-control{color:#666961;background:0 0;border:1px dashed #c9c9bf;border-radius:6px;align-items:center;gap:8px;padding:12px;font-size:10px;display:flex}
-.field-note{color:#969890;margin:-10px 0 0;font-size:9px}
+.field-note{color:#969890;margin:-10px 0 0}
+.field-note, .artist-catalog .artist-card small {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: .015em;
+}
 .admin-shell{grid-template-columns:235px minmax(0,1fr);min-height:calc(100vh - 74px);display:grid}
 .admin-sidebar{color:#e7ece8;background:#202a25;flex-direction:column;gap:3px;padding:22px 14px;display:flex}
 .admin-sidebar .brand{color:#fff;padding:0 8px 18px}
@@ -457,6 +470,7 @@ body{font-size:15px}
 .artist-card{font-size:12px}
 .artist-card img{box-shadow:0 0 0 3px #f0f5ff}
 .artist-card b{color:#354764}
+.dark .artist-catalog .artist-card b { color: #e3ebfa; }
 .artist-cta{color:#3b6ed0;align-items:center;gap:6px;margin-top:22px;font-size:11px;font-weight:600;display:inline-flex}
 .artist-cta:hover{color:#194bb1}
 .home-bottom-cta{background:linear-gradient(110deg,#eaf2ff,#f7faff 65%,#eef5ff);border:1px solid #dce8fa;border-radius:16px;justify-content:space-between;align-items:center;gap:20px;margin:4px 0;padding:27px 30px;display:flex}
