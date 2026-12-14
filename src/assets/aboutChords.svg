@@ -1,0 +1,87 @@
+<svg width="100%" viewBox="0 0 540 348" role="img" aria-label="Каталог и аккорды песен «Орлы», «Бог живой» и «Держу»" xmlns="http://www.w3.org/2000/svg">
+<style>
+svg { font-family: Arial, sans-serif }
+.lc-detail, .lc-select { opacity: 0 }
+@media (prefers-reduced-motion: no-preference) {
+  .lc-list { animation: catalog 8s ease-in-out infinite }
+  .lc-select { animation: select-song 24s ease-in-out infinite }
+  .lc-detail { animation: show-song 24s ease-in-out infinite }
+  .second { animation-delay: -16s }
+  .third { animation-delay: -8s }
+}
+@keyframes catalog {
+  0%, 30%, 100% { opacity: 1 }
+  37%, 92% { opacity: 0 }
+}
+@keyframes select-song {
+  0%, 4%, 13%, 100% { opacity: 0 }
+  7%, 11% { opacity: 1 }
+}
+@keyframes show-song {
+  0%, 11%, 33%, 100% { opacity: 0; transform: translateX(14px) }
+  13.5%, 30% { opacity: 1; transform: none }
+}
+</style>
+<rect x="2" y="2" width="536" height="344" fill="#12151b" rx="17" stroke="#383e4b"/><text x="26" y="38" fill="#f6f8ff" font-size="22" font-weight="800" text-anchor="start">Live<tspan fill="#5086ff">Chords</tspan></text><text x="189" y="37" fill="#f6f8ff" font-size="14" font-weight="700" text-anchor="start">Песни</text><text x="265" y="37" fill="#a9b3c6" font-size="14" font-weight="700" text-anchor="start">Ещё</text><path stroke="#353943" d="M2 58h536"/><g stroke="#9aa6ba" fill="none" stroke-width="2"><circle cx="458" cy="28" r="7"/><path d="M463 33l6 6"/><circle cx="502" cy="26" r="5"/><path d="M492 40q10-15 20 0"/></g><defs><linearGradient id="art0" x2=".3" y2="1"><stop stop-color="#4352ae"/><stop offset="1" stop-color="#f4a58b"/></linearGradient><g id="cover0"><rect x="0" y="0" width="46" height="46" fill="url(#art0)" rx="7" stroke="none"/><circle cx="29" cy="15" r="6" fill="#fff" opacity=".8"/><path fill="#0e183f" opacity=".74" d="M0 29l11-10 13 10 7-5 15 9v6q0 7-7 7H7q-7 0-7-7Z"/></g></defs><defs><linearGradient id="art1" x2=".3" y2="1"><stop stop-color="#14429b"/><stop offset="1" stop-color="#59e2fa"/></linearGradient><g id="cover1"><rect x="0" y="0" width="46" height="46" fill="url(#art1)" rx="7" stroke="none"/><circle cx="29" cy="15" r="6" fill="#fff" opacity=".8"/><path fill="#0e183f" opacity=".74" d="M0 29l11-10 13 10 7-5 15 9v6q0 7-7 7H7q-7 0-7-7Z"/></g></defs><defs><linearGradient id="art2" x2=".3" y2="1"><stop stop-color="#5c237d"/><stop offset="1" stop-color="#f699ce"/></linearGradient><g id="cover2"><rect x="0" y="0" width="46" height="46" fill="url(#art2)" rx="7" stroke="none"/><circle cx="29" cy="15" r="6" fill="#fff" opacity=".8"/><path fill="#0e183f" opacity=".74" d="M0 29l11-10 13 10 7-5 15 9v6q0 7-7 7H7q-7 0-7-7Z"/></g></defs><g class="lc-list"><text x="26" y="102" fill="#f6f8ff" font-size="25" font-weight="700" text-anchor="start">Каталог песен</text>
+  <rect class="lc-select first" x="17" y="121" width="506" height="60" fill="#1b3054" rx="10" stroke="#477dd7"/>
+  <use href="#cover0" x="32" y="128"/>
+  <text x="94" y="157" fill="#f6f8ff" font-size="18" font-weight="700">Орлы</text>
+  <text x="343" y="156" fill="#669aff" font-size="16" font-weight="700">G</text>
+  <text x="393" y="156" fill="#a9b3c6" font-size="14">146 BPM</text>
+  <path d="M492 144l7 7-7 7" fill="none" stroke="#929db2" stroke-width="2"/>
+
+  <rect class="lc-select second" x="17" y="188" width="506" height="60" fill="#1b3054" rx="10" stroke="#477dd7"/>
+  <use href="#cover1" x="32" y="195"/>
+  <text x="94" y="224" fill="#f6f8ff" font-size="18" font-weight="700">Бог живой</text>
+  <text x="343" y="223" fill="#669aff" font-size="16" font-weight="700">E</text>
+  <text x="393" y="223" fill="#a9b3c6" font-size="14">127 BPM</text>
+  <path d="M492 211l7 7-7 7" fill="none" stroke="#929db2" stroke-width="2"/>
+
+  <rect class="lc-select third" x="17" y="255" width="506" height="60" fill="#1b3054" rx="10" stroke="#477dd7"/>
+  <use href="#cover2" x="32" y="262"/>
+  <text x="94" y="291" fill="#f6f8ff" font-size="18" font-weight="700">Держу</text>
+  <text x="343" y="290" fill="#669aff" font-size="16" font-weight="700">D</text>
+  <text x="393" y="290" fill="#a9b3c6" font-size="14">100 BPM</text>
+  <path d="M492 278l7 7-7 7" fill="none" stroke="#929db2" stroke-width="2"/>
+</g>
+<g class="lc-detail first">
+  <use href="#cover0" transform="translate(28 80) scale(1.35)"/>
+  <text x="110" y="107" fill="#f6f8ff" font-size="25" font-weight="700">Орлы</text>
+  <text x="110" y="133" fill="#a9b3c6" font-size="15">Слово Жизни Music · G · 146 BPM</text>
+  <text x="29" y="182" fill="#a9b3c6" font-size="15" font-weight="700">Куплет 1</text>
+  <text x="30" y="248" fill="#f6f8ff" font-family="monospace" font-size="20">Ты даёшь силу мне, если я утомлён,</text>
+  <text x="30" y="222" fill="#669aff" font-size="18" font-weight="700">Em</text>
+  <text x="223" y="222" fill="#669aff" font-size="18" font-weight="700">D</text>
+  <text x="403" y="222" fill="#669aff" font-size="18" font-weight="700">C</text>
+  <text x="30" y="319" fill="#f6f8ff" font-family="monospace" font-size="20">Если потух огонь, Ты со мной, Бог.</text>
+  <text x="187" y="293" fill="#669aff" font-size="18" font-weight="700">C</text>
+</g>
+
+<g class="lc-detail second">
+  <use href="#cover1" transform="translate(28 80) scale(1.35)"/>
+  <text x="110" y="107" fill="#f6f8ff" font-size="25" font-weight="700">Бог живой</text>
+  <text x="110" y="133" fill="#a9b3c6" font-size="15">Слово Жизни Music · E · 127 BPM</text>
+  <text x="29" y="182" fill="#a9b3c6" font-size="15" font-weight="700">Куплет 1</text>
+  <text x="30" y="248" fill="#f6f8ff" font-family="monospace" font-size="16">Каждый день ранним утром я жажду познавать Тебя,</text>
+  <text x="30" y="222" fill="#669aff" font-size="18" font-weight="700">C#m</text>
+  <text x="213" y="222" fill="#669aff" font-size="18" font-weight="700">E</text>
+  <text x="300" y="222" fill="#669aff" font-size="18" font-weight="700">A</text>
+  <text x="30" y="319" fill="#f6f8ff" font-family="monospace" font-size="16">С сердцем сокрушенным пред Тобой.</text>
+  <text x="40" y="293" fill="#669aff" font-size="18" font-weight="700">C#m</text>
+  <text x="174" y="293" fill="#669aff" font-size="18" font-weight="700">E</text>
+  <text x="300" y="293" fill="#669aff" font-size="18" font-weight="700">A</text>
+</g>
+
+<g class="lc-detail third">
+  <use href="#cover2" transform="translate(28 80) scale(1.35)"/>
+  <text x="110" y="107" fill="#f6f8ff" font-size="25" font-weight="700">Держу</text>
+  <text x="110" y="133" fill="#a9b3c6" font-size="15">Слово Жизни Music · D · 100 BPM</text>
+  <text x="29" y="182" fill="#a9b3c6" font-size="15" font-weight="700">Куплет 1</text>
+  <text x="30" y="248" fill="#f6f8ff" font-family="monospace" font-size="20">Держу свой взор я на Тебе</text>
+  <text x="30" y="222" fill="#669aff" font-size="18" font-weight="700">G</text>
+  <text x="343" y="222" fill="#669aff" font-size="18" font-weight="700">A</text>
+  <text x="30" y="319" fill="#f6f8ff" font-family="monospace" font-size="20">Лишь шепот Твой весь страх прогнал</text>
+  <text x="30" y="293" fill="#669aff" font-size="18" font-weight="700">Bm</text>
+  <text x="451" y="293" fill="#669aff" font-size="18" font-weight="700">D/F#</text>
+</g>
+</svg>
