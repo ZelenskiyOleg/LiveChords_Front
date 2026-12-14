@@ -122,13 +122,7 @@ export async function resolvePage(url, read) {
     if (page > 1 && list.items.length === 0) return notFound
   }
 
-  if (pathname === '/') {
-    const paths = [
-      catalogPath('songs', { limit: 9 }),
-      catalogPath('artists', { limit: 12 }),
-    ]
-    await Promise.all(paths.map(load))
-  }
+  if (pathname === '/') await load('/api/home')
 
   if (page > 1) metadata.title += ` — страница ${page}`
   const canonical = absoluteUrl(canonicalSongPath ?? canonicalPath)

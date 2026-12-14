@@ -38,6 +38,7 @@ function relationItem(song) {
 
 function publicData(resource, id, subresource, params) {
   switch (resource) {
+    case 'home': return { songs: songSummaries.slice(0, 9), artists: artists.slice(0, 12) }
     case 'songs': {
       if (!id) return search(songSummaries, params)
       if (id === 'recent' && !subresource) return paginate([...songSummaries].reverse(), params)

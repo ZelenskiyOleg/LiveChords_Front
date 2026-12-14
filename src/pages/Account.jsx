@@ -3,7 +3,7 @@ import {
 } from '@heroui/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { ChevronRight, CircleHelp, CircleUserRound, ClipboardList, FileUp, LogOut, Mail, Settings, ShieldCheck } from 'lucide-react'
+import { ChevronRight, CircleHelp, CircleUserRound, ClipboardList, FileUp, House, LogOut, Mail, Settings, ShieldCheck } from 'lucide-react'
 import { ThemeTable } from '../components/ThemeCatalog.jsx'
 import { useThemeCatalog } from '../api/themes.js'
 import useAuth from '../api/useAuth.js'
@@ -11,6 +11,7 @@ import { getPublic } from '../api/public.js'
 import AlbumForm from '../components/AlbumForm.jsx'
 import SongImportForm from '../components/SongImportForm.jsx'
 import SmtpSettings from '../components/SmtpSettings.jsx'
+import HomeSettings from '../components/HomeSettings.jsx'
 import AccountUsers from '../components/AccountUsers.jsx'
 
 const metricFormat = new Intl.NumberFormat('ru-RU')
@@ -94,6 +95,7 @@ export function AccountMenu({ session, active, onSelect, onLogout, loading }) {
   const name = loading ? 'Проверяем сессию…' : session?.displayName || session?.email || 'Гость'
   const items = [...accountSections]
   if (session?.canPrepare) items.push({ key: 'import', title: 'Импорт песен', icon: FileUp })
+  if (session?.canModerate) items.push({ key: 'home', title: 'Главная страница', icon: House })
   if (session?.isSuperAdmin) items.push({ key: 'admin', title: 'Администрирование', icon: ShieldCheck })
 
   return (
@@ -196,6 +198,7 @@ export default function Account() {
   const isAdminTab = adminTabs.includes(section)
   const needsPrepare = section === 'import' || section === 'albums'
   const activeSection = (needsPrepare && !session?.canPrepare) ||
+    (section === 'home' && !session?.canModerate) ||
     (isAdminTab && !session?.isSuperAdmin) ? 'profile' : section
   const menuSection = isAdminTab && activeSection === section ? 'admin' : activeSection
   const catalog = useThemeCatalog(menuSection === 'admin')
@@ -229,6 +232,7 @@ export default function Account() {
               onRefresh={refresh}
             />
           )}
+          {activeSection === 'home' && <HomeSettings session={session} />}
           {activeSection === 'settings' && (
             <div className="empty-state">
               <b>Настройки недоступны</b>

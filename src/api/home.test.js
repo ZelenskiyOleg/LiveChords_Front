@@ -29,5 +29,18 @@ test('Главная показывает скелетоны только в р�
     assert.equal((html.match(/<h1/g) ?? []).length, 1)
     assert.doesNotMatch(html, /href="\/album\//)
     assert.match(html, /home-catalog-heading/)
+
+    const { PublicData } = await server.ssrLoadModule('/src/api/publicData.js')
+    const renderHome = selection => renderToStaticMarkup(createElement(MemoryRouter, null,
+      createElement(PublicData.Provider, { value: { '/api/home': selection } }, createElement(Home))))
+    const empty = renderHome({ songs: [], artists: [] })
+    assert.match(empty, /В подборке пока нет песен/)
+    assert.match(empty, /В подборке пока нет групп/)
+    const daily = renderHome({
+      songs: [{ id: '2', title: 'Вторая песня' }, { id: '1', title: 'Первая песня' }],
+      artists: [{ id: '3', name: 'Выбранная группа', songCount: 2 }],
+    })
+    assert.match(daily, /Вторая песня.*Первая песня.*Выбранная группа/s)
+    assert.doesNotMatch(daily, /home-skeleton-image|В подборке пока нет/)
   } finally { await server.close() }
 })
