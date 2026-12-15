@@ -1291,3 +1291,21 @@ html:has(.library-home) {
   padding:10px 14px;border:1px solid var(--line);border-radius:12px;
   background:var(--surface);color:var(--ink);box-shadow:0 4px 20px #0002;
 }
+
+.mt-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow-wrap:anywhere}
+.mt-stack small,.mt-footer small{color:var(--muted-ink);font-size:13px}
+.mt-stack h2,.mt-stack h3{margin:0;font-weight:600}
+.mt-stack h2{font-size:20px}
+.mt-card{padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.mt-card .song-audio-controls{max-width:none}
+.mt-row{display:flex;align-items:center;gap:6px}
+.mt-row>:first-child{min-width:0;flex:1}
+.mt-heading,.mt-footer{flex-wrap:wrap}
+.mt-heading>:first-child{flex-basis:auto}
+.mt-expand{justify-self:start}
+.mt-card ol{margin:0;padding:0}
+.mt-card li{padding:6px 0;border-top:1px solid var(--line);font-size:14px}
+.mt-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mt-stack .mt-drop{height:auto;min-height:64px;white-space:normal;border-style:dashed}
+.mt-footer>small,.mt-footer>p{width:100%}
+.mt-footer [role="alert"],.mt-stack [role="alert"]{color:var(--destructive);font-size:14px}

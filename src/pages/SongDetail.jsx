@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   RotateCcw,
   AudioLines,
+  SlidersVertical,
   Eye,
   BookOpen,
   FileMusic,
@@ -37,6 +38,8 @@ import ApiState from '../components/ApiState.jsx'
 import SongRelations from '../components/SongRelations.jsx'
 import GuitarChordDiagram from '../components/GuitarChordDiagram.jsx'
 import PianoChordDiagram from '../components/PianoChordDiagram.jsx'
+import { canUseMultitracks } from '../api/multitracks.js'
+import Multitracks from '../components/Multitracks.jsx'
 import AudioScrubber from '../components/AudioScrubber.jsx'
 import TiltedCard from '../components/TiltedCard.jsx'
 import { SongPlaybackConsumer } from '../components/SongPlayback.jsx'
@@ -421,7 +424,13 @@ function Song({ id, playback }) {
   const [reading, setReading] = useState(false)
   const [singleColumn, setSingleColumn] = useState(false)
   const [showStructure, setShowStructure] = useState(false)
-  const [contentTab, setContentTab] = useState('lyrics')
+  const [selectedTab, setContentTab] = useState('lyrics')
+  const allowed = canUseMultitracks(session, authLoading)
+  const tabs = allowed ? CONTENT_TABS.toSpliced(2, 0, {
+    id: 'multitracks', label: 'Мультитреки', Icon: SlidersVertical,
+  }) : CONTENT_TABS
+  const contentTab = !allowed && selectedTab === 'multitracks' ? 'lyrics' : selectedTab
+  if (selectedTab !== contentTab) setContentTab(contentTab)
   const [instrument, setInstrument] = useState('Гитара')
   const activeTrack = playback.track
   const showAudio = Boolean(audioTrack && activeTrack && activeTrack.id === songId && activeTrack.src === audioTrack.src)
@@ -433,11 +442,11 @@ function Song({ id, playback }) {
   }
 
   function navigateContentTabs(event, index) {
-    const count = CONTENT_TABS.length
+    const count = tabs.length
     const indices = { ArrowLeft: (index + count - 1) % count, ArrowRight: (index + 1) % count, Home: 0, End: count - 1 }
     if (!Object.hasOwn(indices, event.key)) return
     event.preventDefault()
-    const { id } = CONTENT_TABS[indices[event.key]]
+    const { id } = tabs[indices[event.key]]
     selectContentTab(id)
     document.getElementById(`song-tab-${id}`)?.focus()
   }
@@ -562,7 +571,7 @@ function Song({ id, playback }) {
 
       <div className="page-container song-content">
         <div className="song-content-tabs" role="tablist" aria-label="Содержание песни">
-          {CONTENT_TABS.map((tab, index) => (
+          {tabs.map((tab, index) => (
             <SongContentTab key={tab.id} tab={tab} selected={contentTab === tab.id}
               onSelect={selectContentTab} onKeyDown={event => navigateContentTabs(event, index)} />
           ))}
@@ -778,6 +787,9 @@ function Song({ id, playback }) {
         <div role="tabpanel" id="song-panel-translations" aria-labelledby="song-tab-translations" hidden={contentTab !== 'translations'}>
           <SongRelations song={song} eventContext={{ visitId, reportEvent }} artistPhotoUrl={artistState.data?.mainPhotoUrls?.[0]} session={session} onChange={() => { setCoverLinks({ data: null, error: null, loading: true }); setRelationRevision(value => value + 1); state.retry(); originalState.retry() }} />
         </div>
+        {allowed && <div role="tabpanel" id="song-panel-multitracks" aria-labelledby="song-tab-multitracks" hidden={contentTab !== 'multitracks'}>
+          {contentTab === 'multitracks' && <Multitracks key={JSON.stringify([session.profileId, songId])} song={song} session={session} />}
+        </div>}
         <div role="tabpanel" id="song-panel-media" aria-labelledby="song-tab-media" hidden={contentTab !== 'media'}>
           {contentTab === 'media' && <div className="song-info-layout">
           <section className="song-info-videos" aria-labelledby="song-videos-title">
