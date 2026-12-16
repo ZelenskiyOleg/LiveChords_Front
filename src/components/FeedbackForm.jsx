@@ -1,5 +1,5 @@
-import { Select, SelectItem, Button, Input, Textarea } from '@heroui/react'
-import { useState } from 'react'
+import { Alert, Form, Select, SelectItem, Button, Input, Textarea } from '@heroui/react'
+import { Fragment, useState } from 'react'
 
 import { submitFeedback } from '../api/feedback.js'
 export default function FeedbackForm({ csrfToken, loading, song }) {
@@ -34,33 +34,37 @@ export default function FeedbackForm({ csrfToken, loading, song }) {
     }
   }
 
+  const FormRoot = song ? Form : 'form'
+  const Field = song ? Fragment : 'label'
+  const fieldClasses = song ? undefined : { inputWrapper: 'ui-field-frame' }
+
   return (
-    <form key={version} className={song ? 'grid gap-4' : 'editor-main'} onSubmit={submit} onChange={() => { setSent(false); setError('') }}>
-      <div className={song ? 'grid gap-4' : 'editor-fields'}>
-        <label>
-          Ваше имя<Input autoFocus={Boolean(song && version)} name="name" maxLength={100} isRequired isDisabled={sending} classNames={{ inputWrapper: "ui-field-frame" }} aria-label="Ваше имя" placeholder="Например, Анна" />
-        </label>
-        <label>
-          Email<Input name="email" maxLength={254} isRequired isDisabled={sending} classNames={{ inputWrapper: "ui-field-frame" }} type="email" aria-label="Email" placeholder="you@example.com" />
-        </label>
-        <label>
-          Тема
-          <Select name="subject" isRequired isDisabled={sending} aria-label="Тема" defaultSelectedKeys={[song ? "Ошибка в тексте или аккордах" : "Вопрос по каталогу"]}>
+    <FormRoot key={version} className={song ? 'w-full min-w-0 gap-4' : 'editor-main'} onSubmit={submit} onChange={() => { setSent(false); setError('') }}>
+      <div className={song ? 'grid w-full min-w-0 gap-4' : 'editor-fields'}>
+        <Field>
+          {!song && 'Ваше имя'}<Input autoFocus={Boolean(song && version)} name="name" maxLength={100} isRequired isDisabled={sending} classNames={fieldClasses} label={song ? "Ваше имя" : undefined} aria-label="Ваше имя" placeholder="Например, Анна" />
+        </Field>
+        <Field>
+          {!song && 'Email'}<Input name="email" maxLength={254} isRequired isDisabled={sending} classNames={fieldClasses} type="email" label={song ? "Email" : undefined} aria-label="Email" placeholder="you@example.com" />
+        </Field>
+        <Field>
+          {!song && 'Тема'}
+          <Select name="subject" isRequired isDisabled={sending} label={song ? "Тема" : undefined} aria-label="Тема" defaultSelectedKeys={[song ? "Ошибка в тексте или аккордах" : "Вопрос по каталогу"]}>
             <SelectItem key="Вопрос по каталогу">Вопрос по каталогу</SelectItem>
             <SelectItem key="Ошибка в тексте или аккордах">Ошибка в тексте или аккордах</SelectItem>
             <SelectItem key="Права на произведение">Права на произведение</SelectItem>
             <SelectItem key="Другое">Другое</SelectItem>
           </Select>
-        </label>
+        </Field>
       </div>
-      <Textarea name="message" maxLength={5000 - context.length} isRequired isDisabled={sending} disableAutosize classNames={{ inputWrapper: "ui-field-frame" }} aria-label="Сообщение" placeholder="Опишите ваше обращение" />
-      <div className="editor-actions">
-        <Button data-ui-plain className="primary-button" type="submit" isLoading={sending} isDisabled={loading || sending}>
+      <Textarea name="message" maxLength={5000 - context.length} isRequired isDisabled={sending} label={song ? 'Сообщение' : undefined} minRows={song ? 5 : undefined} disableAutosize={!song} classNames={fieldClasses} aria-label="Сообщение" placeholder="Опишите ваше обращение" />
+      <div className={song ? "w-full" : "editor-actions"}>
+        <Button {...(song ? { color: 'primary', fullWidth: true } : { 'data-ui-plain': true, className: 'primary-button' })} type="submit" isLoading={sending} isDisabled={loading || sending}>
           Отправить
         </Button>
       </div>
-      {error && <p role="alert">{error}</p>}
-      {sent && <p className="field-note" role="status">Обращение принято.</p>}
-    </form>
+      {error && (song ? <Alert color="danger" role="alert" title={error} /> : <p role="alert">{error}</p>)}
+      {sent && (song ? <Alert color="success" role="status" title="Обращение принято." /> : <p className="field-note" role="status">Обращение принято.</p>)}
+    </FormRoot>
   )
 }
