@@ -10,6 +10,8 @@ import useAuth from '../api/useAuth.js'
 import { getPublic } from '../api/public.js'
 import AlbumForm from '../components/AlbumForm.jsx'
 import SongImportForm from '../components/SongImportForm.jsx'
+import FeedbackInbox from '../components/FeedbackInbox.jsx'
+import FeedbackSettings from '../components/FeedbackSettings.jsx'
 import SmtpSettings from '../components/SmtpSettings.jsx'
 import HomeSettings from '../components/HomeSettings.jsx'
 import AccountUsers from '../components/AccountUsers.jsx'
@@ -82,7 +84,7 @@ const accountSections = [
   { key: 'requests', title: 'Мои заявки', icon: ClipboardList },
   { key: 'settings', title: 'Настройки аккаунта', icon: Settings },
 ]
-const adminTabs = ['themes', 'albums', 'users', 'analytics', 'smtp']
+const adminTabs = ['themes', 'albums', 'users', 'analytics', 'feedback', 'smtp']
 
 function accountRole(session) {
   if (!session) return 'Вход не выполнен'
@@ -269,7 +271,11 @@ export default function Account() {
                 <Tab key="analytics" title="Аналитика">
                   <SiteSummary onAccessDenied={onAccessDenied} />
                 </Tab>
+                <Tab key="feedback" title="Обратная связь">
+                  <FeedbackInbox session={session} onAccessDenied={onAccessDenied} />
+                </Tab>
                 <Tab key="smtp" title="Почта Live ID">
+                  <FeedbackSettings session={session} onAccessDenied={onAccessDenied} />
                   <SmtpSettings session={session} onAccessDenied={onAccessDenied} />
                 </Tab>
               </Tabs>
