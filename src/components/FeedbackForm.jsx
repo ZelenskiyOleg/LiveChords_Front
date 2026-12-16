@@ -2,7 +2,7 @@ import { Alert, Form, Select, SelectItem, Button, Input, Textarea } from '@herou
 import { Fragment, useState } from 'react'
 
 import { submitFeedback } from '../api/feedback.js'
-export default function FeedbackForm({ csrfToken, loading, song }) {
+export default function FeedbackForm({ csrfToken, loading, song, onSent }) {
   const context = song ? `Песня «${song.title}» — ${window.location.origin}${window.location.pathname}\n\n` : ''
   const [sent, setSent] = useState(false)
 
@@ -24,6 +24,7 @@ export default function FeedbackForm({ csrfToken, loading, song }) {
     setSent(false)
     try {
       await submitFeedback(body, csrfToken)
+      if (onSent) return onSent()
       setVersion(previous => previous + 1)
       setSent(true)
     } catch (cause) {
