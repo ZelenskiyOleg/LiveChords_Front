@@ -1321,9 +1321,7 @@ html:has(.library-home) {
 .mt-choice svg:first-child{align-self:start;margin-top:5px}
 .mt-layout .mt-choice[aria-pressed=true]{background:var(--sage-light);color:var(--mt-blue)}
 .mt-choice[aria-pressed=true] svg{color:inherit}
-.mt-choice small,.mt-archive small,.mt-lane small{display:block;font-weight:400;margin-top:10px;font-size:14px}
-.mt-archive{margin:auto 10px 0;padding:14px 0 20px;border-top:1px solid var(--line)}
-.mt-archive small{margin-bottom:16px}
+.mt-choice small,.mt-lane small{display:block;font-weight:400;margin-top:10px;font-size:14px}
 .mt-layout article{display:flex;flex-direction:column;gap:0}
 .mt-layout article>.mt-row{margin:8px 0 33px 10px;gap:12px}
 .mt-layout article h3{font-size:21px}
@@ -1334,8 +1332,13 @@ html:has(.library-home) {
 .mt-rows{position:relative;display:grid;gap:8px}
 .mt-lane{display:grid;grid-template-columns:42px minmax(0,calc(var(--label) - 74px)) minmax(0,1fr);align-items:center;gap:16px;min-height:90px;padding:6px var(--pad);border-radius:10px}
 .mt-lane[data-active=true]{background:color-mix(in srgb,var(--sage-light) 60%,var(--surface))}
-.mt-lane button{width:42px;height:42px;color:inherit;background:color-mix(in srgb,var(--line) 55%,var(--surface))}
-.mt-lane[data-active=true] button{background:var(--sage);color:white}
+.mt-lane>button{width:42px;height:42px;color:inherit;background:color-mix(in srgb,var(--line) 55%,var(--surface))}
+.mt-lane[data-active=true]>button{background:var(--sage);color:white}
+.mt-change{align-self:flex-start;margin-bottom:16px}
+.mt-controls{display:flex;gap:6px;margin-top:6px}
+.mt-controls button{min-width:52px;background:var(--line);color:inherit}
+.mt-controls button[aria-pressed=true]{background:var(--sage);color:white}
+.mt-lane strong{overflow-wrap:anywhere}
 .mt-lane small{font-size:13px;margin-top:4px}
 .mt-lane .audio-scrubber{height:72px;color:var(--mt-blue);z-index:1}
 .mt-lane .audio-ui-waveform-playhead{display:none}
@@ -1351,13 +1354,12 @@ html:has(.library-home) {
 @media(max-width:1000px){
   .mt-layout{grid-template-columns:1fr}
   .mt-layout aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
-  .mt-layout aside h3,.mt-archive{grid-column:1/-1;margin:0;padding:0}
-  .mt-archive small{display:inline-block;margin:6px 12px 0 0}
+  .mt-layout aside h3{grid-column:1/-1;margin:0;padding:0}
 }
 @media(max-width:680px){
   .mt-timeline{--label:0px;--pad:12px}
   .mt-lane{grid-template-columns:36px 1fr;gap:8px;padding:12px}
-  .mt-lane button{width:36px;height:36px;min-width:36px}
+  .mt-lane>button{width:36px;height:36px;min-width:36px}
   .mt-lane .audio-scrubber{grid-column:1/-1;height:52px}
   .mt-grid{display:none}
   .mt-lane .audio-ui-waveform-playhead{display:block}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Slider, Spinner } from '@heroui/react'
+import { Button, Checkbox, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Slider, Spinner } from '@heroui/react'
 import { AudioLines, ChevronRight, Headphones, Volume2, Download, MoreHorizontal, Pause, Play, Plus } from 'lucide-react'
 import { demoMode, fileSize, multitracks } from '../api/multitracks.js'
 import { pauseOtherAudio } from './audioPlayback.js'
@@ -11,10 +11,35 @@ const placeholder = Array.from({ length: 96 }, (_, i) => .2 + .55 * Math.abs(Mat
 
 const format = track => track.format ?? track.name.split('.').pop().toUpperCase()
 const plural = (n, words) => words[new Intl.PluralRules('ru').select(n)] ?? words.many
-const files = { one: 'файл', few: 'файла', many: 'файлов' }
 const lanes = { one: 'дорожка', few: 'дорожки', many: 'дорожек' }
 
-function Timeline({ item, api, onDuration }) {
+function TrackPicker({ item, api, onDuration }) {
+  const [checked, setChecked] = useState([])
+  const [loaded, setLoaded] = useState(null)
+
+  if (loaded) return <>
+    <Button size="sm" variant="flat" className="mt-change" onPress={() => setLoaded(null)}>Изменить выбор</Button>
+    <Timeline item={item} api={api} onDuration={onDuration} indices={loaded} />
+  </>
+
+  return <div className="mt-stack">
+    <strong>Выберите дорожки для загрузки</strong>
+    {item.tracks.map((track, index) => <Checkbox key={index} isSelected={checked.includes(index)}
+      onValueChange={value => setChecked(old => value ? [...old, index] : old.filter(i => i !== index))}>
+      {track.name} · {fileSize(track.size)}
+    </Checkbox>)}
+    <Button color="primary" isDisabled={!checked.length} onPress={() => setLoaded([...checked].sort((a, b) => a - b))}>
+      Загрузить
+    </Button>
+  </div>
+}
+
+function Timeline({ item, api, onDuration, indices }) {
+  const [muted, setMuted] = useState([])
+  const [solo, setSolo] = useState([])
+  function flip(set, index) {
+    set(old => old.includes(index) ? old.filter(i => i !== index) : [...old, index])
+  }
   const root = useRef(null)
   const [selected, select] = useState(-1)
   const [playing, setPlaying] = useState(false)
@@ -23,14 +48,14 @@ function Timeline({ item, api, onDuration }) {
   const [error, setError] = useState(false)
   const [sources, setSources] = useState([])
   const [duration, setDuration] = useState(item.durationSeconds || 0)
-  const tracks = item.tracks
+  const tracks = indices ? indices.map(i => item.tracks[i]) : item.tracks
   const rows = [{ name: 'Весь микс' }, ...tracks]
   const players = () => Array.from(root.current.querySelectorAll('audio'))
 
   useEffect(() => {
     const elements = Array.from(root.current.querySelectorAll('audio'))
     const urls = elements.map((audio, index) => {
-      const source = api.preview(item, index)
+      const source = api.preview(item, indices?.[index] ?? index)
       audio.src = typeof source === 'string' ? source : URL.createObjectURL(source)
       return audio.src
     })
@@ -38,13 +63,13 @@ function Timeline({ item, api, onDuration }) {
       elements.forEach(audio => audio.pause())
       urls.forEach(url => { if (url.startsWith('blob:')) URL.revokeObjectURL(url) })
     }
-  }, [api, item])
+  }, [api, item, indices])
 
   function ready() {
     const list = players()
     const length = Math.max(...list.map(audio => Number.isFinite(audio.duration) ? audio.duration : 0))
     setDuration(length)
-    onDuration(length)
+    if (!indices || indices.length === item.tracks.length) onDuration(length)
     setSources(list.map(audio => audio.src))
   }
 
@@ -83,7 +108,9 @@ function Timeline({ item, api, onDuration }) {
 
   const divisions = Math.min(6, Math.max(1, Math.floor(duration)))
   return <div ref={root} className="mt-timeline">
-    {(demoMode ? tracks : [item]).map((_, i) => <audio hidden key={i} preload="metadata" onLoadedMetadata={ready}
+    {(demoMode ? tracks : [item]).map((_, i) => <audio hidden key={i} preload="auto"
+      muted={muted.includes(i) || (solo.length > 0 && !solo.includes(i))}
+      onError={() => setError(true)} onLoadedMetadata={ready}
       onPlay={update} onPause={update} onTimeUpdate={update} onEnded={() => {
         if (players().every(a => a.paused)) setPosition(0)
       }} />)}
@@ -101,7 +128,14 @@ function Timeline({ item, api, onDuration }) {
           <Button isIconOnly radius="full" isDisabled={!available} aria-label={(active && playing ? 'Пауза ' : 'Воспроизвести ') + row.name}
             onPress={() => toggle(index)}><Icon size={16} fill="currentColor" /></Button>
           <div><strong>{row.name}</strong><small>{i ? [format(row), fileSize(row.size)].filter(Boolean).join(' · ')
-            : tracks.length + ' ' + plural(tracks.length, lanes)}</small></div>
+            : tracks.length + ' ' + plural(tracks.length, lanes)}</small>
+            {indices && i > 0 && <div className="mt-controls">
+              <Button size="sm" aria-label={'Mute ' + row.name} aria-pressed={muted.includes(index)}
+                onPress={() => flip(setMuted, index)}>Mute</Button>
+              <Button size="sm" aria-label={'Solo ' + row.name} aria-pressed={solo.includes(index)}
+                onPress={() => flip(setSolo, index)}>Solo</Button>
+            </div>}
+          </div>
           <AudioScrubber src={src} previewPeaks={placeholder} duration={duration} currentTime={position} onSeek={seek} />
         </div>
       })}
@@ -121,7 +155,6 @@ function Browser({ items, api, onAction }) {
   const [id, setId] = useState(items[0].id)
   const [lengths, setLengths] = useState({})
   const item = items.find(a => a.id === id) ?? items[0]
-  const count = item.tracks.length
   return <div className="mt-layout">
     <aside className="mt-card">
       <h3>Аранжировки</h3>
@@ -133,30 +166,17 @@ function Browser({ items, api, onAction }) {
           <Icon size={18} fill={active ? 'none' : 'currentColor'} />
           <span>{a.name}<small>{[a.musicalKey, a.bpm && a.bpm + ' BPM', length && time(length)].filter(Boolean).join('  ·  ')}</small></span>
           <ChevronRight size={16} />
-          {!active && demoMode && !length && <TrackDuration file={a.tracks[0].file} onReady={value => setLengths(old => ({ ...old, [a.id]: value }))} />}
         </Button>
       })}
-      <div className="mt-archive"><small>В архиве</small>
-        <strong>{count} {plural(count, files)} {[...new Set(item.tracks.map(format))].join(', ')}</strong>
-      </div>
     </aside>
     <Arrangement key={item.id} item={item} api={api} onAction={onAction} onDuration={value => setLengths(old => ({ ...old, [item.id]: value }))} />
   </div>
 }
 
-function TrackDuration({ file, onReady }) {
-  const ref = useRef(null)
-  useEffect(() => {
-    const url = URL.createObjectURL(file)
-    ref.current.src = url
-    return () => URL.revokeObjectURL(url)
-  }, [file])
-  return <audio hidden ref={ref} preload="metadata" onLoadedMetadata={event => onReady(event.currentTarget.duration)} />
-}
-
 function Arrangement({ item, api, onAction, onDuration }) {
   const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState('')
+  const Player = demoMode ? TrackPicker : Timeline
   const { name } = item
   async function download() {
     setDownloading(true)
@@ -185,7 +205,7 @@ function Arrangement({ item, api, onAction, onDuration }) {
         </DropdownMenu>
       </Dropdown>
     </div>
-    <Timeline item={item} api={api} onDuration={onDuration} />
+    <Player item={item} api={api} onDuration={onDuration} />
     {error && <p role="alert">{error}</p>}
   </article>
 }
