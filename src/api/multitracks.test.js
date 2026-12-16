@@ -26,10 +26,12 @@ test('Ограничения количества, расширений, инд�
 })
 
 test('Архив содержит обе дорожки с одинаковым именем и сохраняет исходные байты', async () => {
-  const blob = archive(['abc', 'xyz'].map(data => ({ file: new File([data], 'test.wav') })))
-  assert.equal(blob.size, 3072)
-  assert.equal(await blob.slice(0, 11).text(), '01-test.wav')
-  assert.equal(await blob.slice(512, 515).text(), 'abc')
-  assert.equal(await blob.slice(1024, 1035).text(), '02-test.wav')
-  assert.equal(await blob.slice(1536, 1539).text(), 'xyz')
+  const blob = await archive(['abc', 'xyz'].map(data => ({ file: new File([data], 'test.wav') })))
+  assert.equal(blob.type, 'application/zip')
+  assert.equal(await blob.slice(30, 44).text(), '01-test.wavabc')
+  assert.equal(await blob.slice(74, 88).text(), '02-test.wavxyz')
+  const end = new DataView(await blob.slice(-22).arrayBuffer())
+  assert.equal(end.getUint32(0, true), 0x06054b50)
+  assert.equal(end.getUint16(10, true), 2)
+  assert.equal(end.getUint32(16, true), 88)
 })

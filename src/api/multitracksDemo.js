@@ -31,29 +31,75 @@ function examples(song) {
   }))
 }
 
-// TAR без сжатия позволяет собрать архив из Blob без чтения гигабайтов в память.
-export function archive(tracks) {
+// ZIP без сжатия. Считаем CRC по частям, не загружая дорожку целиком.
+const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
+  for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0)
+  return value
+})
+
+export async function archive(tracks) {
   const parts = []
-  tracks.forEach(({ file }, i) => {
-    const header = new Uint8Array(512)
-    const write = (offset, text) => header.set(new TextEncoder().encode(text), offset)
-    const ext = file.name.split('.').pop()
-    const base = file.name.slice(0, -ext.length - 1).replace(/[/\\:\p{Cc}]/gu, '_')
-    let name = String(i + 1).padStart(2, '0') + '-' + base + '.' + ext
-    if (new TextEncoder().encode(name).length > 99) name = 'track-' + (i + 1) + '.' + ext
-    write(0, name)
-    write(100, '0000644')
-    write(108, '0000000')
-    write(116, '0000000')
-    write(124, file.size.toString(8).padStart(11, '0'))
-    write(136, '00000000000')
-    write(148, '        0')
-    write(257, 'ustar')
-    write(263, '00')
-    write(148, header.reduce((a, b) => a + b, 0).toString(8).padStart(6, '0') + '\0 ')
-    parts.push(header, file, new Uint8Array((512 - file.size % 512) % 512))
-  })
-  return new Blob([...parts, new Uint8Array(1024)], { type: 'application/x-tar' })
+  const directory = []
+  let offset = 0
+  let size = 0
+  for (const [index, { file }] of tracks.entries()) {
+    const name = new TextEncoder().encode(String(index + 1).padStart(2, '0') + '-' + file.name.replace(/[/\\:]/g, '_'))
+    let crc = -1
+    for (let start = 0; start < file.size; start += 2 ** 22) {
+      const chunk = await file.slice(start, start + 2 ** 22).arrayBuffer()
+      for (const byte of new Uint8Array(chunk)) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8)
+    }
+    const local = new DataView(new ArrayBuffer(30))
+    local.setUint32(0, 0x04034b50, true)
+    local.setUint16(4, 20, true)
+    local.setUint16(6, 0x800, true)
+    local.setUint16(12, 33, true)
+    local.setUint32(14, ~crc, true)
+    local.setUint32(18, file.size, true)
+    local.setUint32(22, file.size, true)
+    local.setUint16(26, name.length, true)
+    parts.push(local, name, file)
+
+    const large = offset >= 0xffffffff
+    const entry = new DataView(new ArrayBuffer(46))
+    entry.setUint32(0, 0x02014b50, true)
+    entry.setUint16(4, 45, true)
+    new Uint8Array(entry.buffer, 6, 24).set(new Uint8Array(local.buffer, 4, 24))
+    entry.setUint32(42, large ? 0xffffffff : offset, true)
+    directory.push(entry, name)
+    if (large) {
+      entry.setUint16(6, 45, true)
+      entry.setUint16(30, 12, true)
+      const extra = new DataView(new ArrayBuffer(12))
+      extra.setUint32(0, 0x00080001, true)
+      extra.setBigUint64(4, BigInt(offset), true)
+      directory.push(extra)
+      size += 12
+    }
+    size += 46 + name.length
+    offset += 30 + name.length + file.size
+  }
+  if (offset >= 0xffffffff) {
+    const zip64 = new DataView(new ArrayBuffer(76))
+    zip64.setUint32(0, 0x06064b50, true)
+    zip64.setUint32(4, 44, true)
+    zip64.setUint32(12, 0x002d002d, true)
+    zip64.setUint32(24, tracks.length, true)
+    zip64.setUint32(32, tracks.length, true)
+    zip64.setUint32(40, size, true)
+    zip64.setBigUint64(48, BigInt(offset), true)
+    zip64.setUint32(56, 0x07064b50, true)
+    zip64.setBigUint64(64, BigInt(offset + size), true)
+    zip64.setUint32(72, 1, true)
+    directory.push(zip64)
+  }
+  const end = new DataView(new ArrayBuffer(22))
+  end.setUint32(0, 0x06054b50, true)
+  end.setUint16(8, tracks.length, true)
+  end.setUint16(10, tracks.length, true)
+  end.setUint32(12, size, true)
+  end.setUint32(16, Math.min(offset, 0xffffffff), true)
+  return new Blob([...parts, ...directory, end], { type: 'application/zip' })
 }
 
 export function demoAdapter(song, session) {

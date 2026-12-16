@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Spinner } from '@heroui/react'
-import { ChevronDown, ChevronUp, Download, MoreHorizontal, Pause, Play, Plus } from 'lucide-react'
+import { Button, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Slider, Spinner } from '@heroui/react'
+import { AudioLines, ChevronRight, Headphones, Volume2, Download, MoreHorizontal, Pause, Play, Plus } from 'lucide-react'
 import { demoMode, fileSize, multitracks } from '../api/multitracks.js'
 import { pauseOtherAudio } from './audioPlayback.js'
 import AudioScrubber from './AudioScrubber.jsx'
@@ -9,51 +9,155 @@ import MultitrackForm from './MultitrackForm.jsx'
 const time = value => Math.floor(value / 60) + ':' + String(Math.floor(value % 60)).padStart(2, '0')
 const placeholder = Array.from({ length: 96 }, (_, i) => .2 + .55 * Math.abs(Math.sin(i * 3.8) * Math.cos(i * .15)))
 
-function Preview({ source, durationSeconds, title }) {
-  const audio = useRef(null)
-  const [src, setSrc] = useState('')
+const format = track => track.format ?? track.name.split('.').pop().toUpperCase()
+const plural = (n, words) => words[new Intl.PluralRules('ru').select(n)] ?? words.many
+const files = { one: 'файл', few: 'файла', many: 'файлов' }
+const lanes = { one: 'дорожка', few: 'дорожки', many: 'дорожек' }
+
+function Timeline({ item, api, onDuration }) {
+  const root = useRef(null)
+  const [selected, select] = useState(-1)
   const [playing, setPlaying] = useState(false)
   const [position, setPosition] = useState(0)
-  const [duration, setDuration] = useState(durationSeconds || 0)
+  const [volume, setVolume] = useState(82)
   const [error, setError] = useState(false)
+  const [sources, setSources] = useState([])
+  const [duration, setDuration] = useState(item.durationSeconds || 0)
+  const tracks = item.tracks
+  const rows = [{ name: 'Весь микс' }, ...tracks]
+  const players = () => Array.from(root.current.querySelectorAll('audio'))
 
   useEffect(() => {
-    const player = audio.current
-    const url = typeof source === 'string' ? source : URL.createObjectURL(source)
-    player.src = url
+    const elements = Array.from(root.current.querySelectorAll('audio'))
+    const urls = elements.map((audio, index) => {
+      const source = api.preview(item, index)
+      audio.src = typeof source === 'string' ? source : URL.createObjectURL(source)
+      return audio.src
+    })
     return () => {
-      player.pause()
-      if (typeof source !== 'string') URL.revokeObjectURL(url)
+      elements.forEach(audio => audio.pause())
+      urls.forEach(url => { if (url.startsWith('blob:')) URL.revokeObjectURL(url) })
     }
-  }, [source])
+  }, [api, item])
 
-  return <div className="song-relation-audio">
-    <audio hidden ref={audio} onLoadedMetadata={event => setSrc(event.currentTarget.src)} preload="metadata"
-      onPlay={e => { pauseOtherAudio(e.currentTarget); setPlaying(true); setError(false) }}
-      onPause={() => setPlaying(false)} onError={() => setError(true)}
-      onTimeUpdate={e => setPosition(e.currentTarget.currentTime)}
-      onDurationChange={e => { if (Number.isFinite(e.currentTarget.duration)) setDuration(e.currentTarget.duration) }} />
-    <div className="song-audio-controls">
-      <Button data-ui-plain aria-label={(playing ? 'Пауза ' : 'Воспроизвести ') + title} onPress={() => {
-        if (audio.current.paused) audio.current.play().catch(() => setError(true))
-        else audio.current.pause()
-      }}>{playing ? <Pause size={16} /> : <Play size={16} />}</Button>
-      <AudioScrubber src={source.size > 32 * 2 ** 20 ? null : src} previewPeaks={placeholder}
-        currentTime={position} duration={duration} onSeek={value => { audio.current.currentTime = value; setPosition(value) }} />
-      <span>{time(position)} / {time(duration)}</span>
+  function ready() {
+    const list = players()
+    const length = Math.max(...list.map(audio => Number.isFinite(audio.duration) ? audio.duration : 0))
+    setDuration(length)
+    onDuration(length)
+    setSources(list.map(audio => audio.src))
+  }
+
+  function seek(value) {
+    for (const audio of players()) audio.currentTime = Math.min(value, audio.duration || value)
+    setPosition(value)
+  }
+
+  function update() {
+    const active = players().filter(audio => !audio.paused)
+    setPlaying(active.length > 0)
+    if (active.length) setPosition(Math.max(...active.map(audio => audio.currentTime)))
+  }
+
+  async function toggle(index) {
+    const list = players()
+    list.forEach(audio => audio.pause())
+    if (playing && index === selected) return
+    const group = index < 0 ? list : [list[index]]
+    pauseOtherAudio(group[0])
+    select(index)
+    setError(false)
+    if (position >= Math.max(...group.map(a => a.duration || duration)) - .05) seek(0)
+    else seek(position)
+    try {
+      await Promise.all(group.map(audio => {
+        audio.volume = volume / 100
+        return audio.play()
+      }))
+    } catch (cause) {
+      if (cause.name === 'AbortError') return
+      list.forEach(audio => audio.pause())
+      setError(true)
+    }
+  }
+
+  const divisions = Math.min(6, Math.max(1, Math.floor(duration)))
+  return <div ref={root} className="mt-timeline">
+    {(demoMode ? tracks : [item]).map((_, i) => <audio hidden key={i} preload="metadata" onLoadedMetadata={ready}
+      onPlay={update} onPause={update} onTimeUpdate={update} onEnded={() => {
+        if (players().every(a => a.paused)) setPosition(0)
+      }} />)}
+    <div className="mt-scale">
+      {Array.from({ length: divisions + 1 }, (_, i) => <span key={i}>{time(duration * i / divisions)}</span>)}
+    </div>
+    <div className="mt-rows" style={{ '--step': 100 / divisions + '%', '--cursor': (duration ? position / duration * 100 : 0) + '%' }}>
+      {rows.map((row, i) => {
+        const index = i - 1
+        const active = selected === index
+        const Icon = active && playing ? Pause : Play
+        const available = demoMode || i === 0
+        const src = demoMode ? (row.size > 32 * 2 ** 20 ? null : sources[index]) : i ? null : sources[0]
+        return <div key={i} className="mt-lane" data-active={active}>
+          <Button isIconOnly radius="full" isDisabled={!available} aria-label={(active && playing ? 'Пауза ' : 'Воспроизвести ') + row.name}
+            onPress={() => toggle(index)}><Icon size={16} fill="currentColor" /></Button>
+          <div><strong>{row.name}</strong><small>{i ? [format(row), fileSize(row.size)].filter(Boolean).join(' · ')
+            : tracks.length + ' ' + plural(tracks.length, lanes)}</small></div>
+          <AudioScrubber src={src} previewPeaks={placeholder} duration={duration} currentTime={position} onSeek={seek} />
+        </div>
+      })}
+      <div className="mt-grid" aria-hidden="true"><i /></div>
     </div>
     {error && <p role="alert">Не удалось воспроизвести файл.</p>}
+    <div className="mt-transport">
+      <strong><Headphones size={20} />{rows[selected + 1].name}</strong>
+      <b>{time(position)}  /  {time(duration)}</b>
+      <Slider size="sm" aria-label="Громкость" value={volume} startContent={<Volume2 size={20} />}
+        onChange={value => { setVolume(value); players().forEach(audio => { audio.volume = value / 100 }) }} />
+    </div>
   </div>
 }
 
-function Arrangement({ item, api, onAction }) {
-  const [expanded, setExpanded] = useState(false)
-  const [index, setIndex] = useState(0)
+function Browser({ items, api, onAction }) {
+  const [id, setId] = useState(items[0].id)
+  const [lengths, setLengths] = useState({})
+  const item = items.find(a => a.id === id) ?? items[0]
+  const count = item.tracks.length
+  return <div className="mt-layout">
+    <aside className="mt-card">
+      <h3>Аранжировки</h3>
+      {items.map(a => {
+        const active = item.id === a.id
+        const Icon = active ? AudioLines : Play
+        const length = lengths[a.id] || a.durationSeconds
+        return <Button key={a.id} className="mt-choice" aria-pressed={active} onPress={() => setId(a.id)}>
+          <Icon size={18} fill={active ? 'none' : 'currentColor'} />
+          <span>{a.name}<small>{[a.musicalKey, a.bpm && a.bpm + ' BPM', length && time(length)].filter(Boolean).join('  ·  ')}</small></span>
+          <ChevronRight size={16} />
+          {!active && demoMode && !length && <TrackDuration file={a.tracks[0].file} onReady={value => setLengths(old => ({ ...old, [a.id]: value }))} />}
+        </Button>
+      })}
+      <div className="mt-archive"><small>В архиве</small>
+        <strong>{count} {plural(count, files)} {[...new Set(item.tracks.map(format))].join(', ')}</strong>
+      </div>
+    </aside>
+    <Arrangement key={item.id} item={item} api={api} onAction={onAction} onDuration={value => setLengths(old => ({ ...old, [item.id]: value }))} />
+  </div>
+}
+
+function TrackDuration({ file, onReady }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const url = URL.createObjectURL(file)
+    ref.current.src = url
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+  return <audio hidden ref={ref} preload="metadata" onLoadedMetadata={event => onReady(event.currentTarget.duration)} />
+}
+
+function Arrangement({ item, api, onAction, onDuration }) {
   const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState('')
-  const { tracks, name, bpm, musicalKey } = item
-  const Toggle = expanded ? ChevronUp : ChevronDown
-
+  const { name } = item
   async function download() {
     setDownloading(true)
     setError('')
@@ -61,7 +165,7 @@ function Arrangement({ item, api, onAction }) {
       const file = await api.download(item)
       const link = document.createElement('a')
       link.href = URL.createObjectURL(file)
-      link.download = name + (demoMode ? '.tar' : '.zip')
+      link.download = name + '.zip'
       link.click()
       setTimeout(() => URL.revokeObjectURL(link.href), 60000)
     } catch {
@@ -71,11 +175,8 @@ function Arrangement({ item, api, onAction }) {
 
   return <article className="mt-card mt-stack">
     <div className="mt-row">
-      <div>
-        <h3>{name}</h3>
-        <small>{[musicalKey, bpm && bpm + ' BPM', 'Дорожек: ' + tracks.length].filter(Boolean).join(' · ')}</small>
-      </div>
-      <Button size="sm" isIconOnly variant="light" aria-label={'Скачать ' + name} isLoading={downloading} onPress={download}><Download size={18} /></Button>
+      <h3>{name}</h3>
+      <Button className="mt-download" variant="bordered" isLoading={downloading} onPress={download}><Download size={17} />Скачать ZIP</Button>
       <Dropdown>
         <DropdownTrigger><Button size="sm" isIconOnly variant="light" aria-label={'Действия ' + name}><MoreHorizontal size={18} /></Button></DropdownTrigger>
         <DropdownMenu aria-label="Действия" onAction={action => onAction({ action, item })}>
@@ -84,16 +185,8 @@ function Arrangement({ item, api, onAction }) {
         </DropdownMenu>
       </Dropdown>
     </div>
-    <Preview key={index} source={api.preview(item, index)} durationSeconds={item.durationSeconds} title={name} />
+    <Timeline item={item} api={api} onDuration={onDuration} />
     {error && <p role="alert">{error}</p>}
-    <Button size="sm" variant="light" className="mt-expand" aria-expanded={expanded} onPress={() => setExpanded(!expanded)}>
-      <Toggle size={16} /> Состав дорожек
-    </Button>
-    {demoMode && <small>Прослушивание отдельной дорожки · {tracks[index].name}</small>}
-    {expanded && <ol>{tracks.map((track, i) => <li className="mt-row" key={i}>
-      <span>{String(i + 1).padStart(2, '0')}. {track.name} <small>{track.format ?? track.name.split('.').pop().toUpperCase()} {fileSize(track.size)}</small></span>
-      {demoMode && <Button size="sm" variant="flat" aria-pressed={index === i} onPress={() => setIndex(i)}>{index === i ? 'Выбрана' : 'Выбрать'}</Button>}
-    </li>)}</ol>}
   </article>
 }
 
@@ -137,10 +230,9 @@ export default function Multitracks({ song, session }) {
 
   return <section className="mt-stack">
     <div className="mt-row mt-heading">
-      <h2>Мультитреки</h2>
-      <Button color="primary" size="sm" isDisabled={!items} onPress={() => open({ action: 'add' })}><Plus size={16} />Добавить мультитрек</Button>
+      <h2>Мультитреки {items && <span>{items.length}</span>}</h2>
+      <Button color="primary" isDisabled={!items} onPress={() => open({ action: 'add' })}><Plus size={16} />Добавить мультитрек</Button>
     </div>
-    {demoMode && <small>Деморежим · Все изменения и файлы хранятся только в этом браузере.</small>}
     {message && <p role="status">{message}</p>}
     {items === null && <Spinner label="Загрузка мультитреков" />}
     {items === false && <div role="alert">
@@ -148,7 +240,8 @@ export default function Multitracks({ song, session }) {
       <Button variant="flat" onPress={() => { setItems(null); setRevision(n => n + 1) }}>Повторить</Button>
     </div>}
     {items && !items.length && <p className="mt-card">Добавьте первый мультитрек для этой песни.</p>}
-    {items && items.map(item => <Arrangement key={item.id} item={item} api={api} onAction={open} />)}
+    {items?.length > 0 && <Browser items={items} api={api} onAction={open} />}
+    {demoMode && <small>Деморежим · Все изменения и файлы хранятся только в этом браузере.</small>}
     {dialog?.action === 'delete' ? <Modal isOpen onClose={() => setDialog(null)} isDismissable={!deleting} hideCloseButton={deleting} isKeyboardDismissDisabled={deleting}>
       <ModalContent>
         <ModalHeader>Удалить мультитрек?</ModalHeader>
