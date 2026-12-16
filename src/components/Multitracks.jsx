@@ -79,6 +79,34 @@ function Timeline({ item, api, onDuration, indices }) {
     }
   }, [api, item, indices])
 
+  // Двигаем курсор на каждом кадре без перерисовки списка дорожек в React.
+  useEffect(() => {
+    if (!playing || !duration) return
+    const rowsElement = root.current.querySelector('.mt-rows')
+    const elements = Array.from(root.current.querySelectorAll('audio'))
+    let frame
+    let lastUpdate = 0
+    function draw(now) {
+      let current = -1
+      for (const audio of elements) {
+        if (!audio.paused) current = Math.max(current, audio.currentTime)
+      }
+      if (current >= 0) {
+        rowsElement.style.setProperty('--cursor', Math.min(current / duration, 1) * 100 + '%')
+        if (now - lastUpdate >= 100) {
+          lastUpdate = now
+          setPosition(current)
+        }
+      }
+      frame = requestAnimationFrame(draw)
+    }
+    frame = requestAnimationFrame(draw)
+    return () => {
+      cancelAnimationFrame(frame)
+      rowsElement.style.removeProperty('--cursor')
+    }
+  }, [playing, duration])
+
   function ready() {
     const list = players()
     const length = Math.max(...list.map(audio => Number.isFinite(audio.duration) ? audio.duration : 0))
@@ -92,22 +120,23 @@ function Timeline({ item, api, onDuration, indices }) {
     setPosition(value)
   }
 
-  function update() {
+  function update(event) {
     const active = players().filter(audio => !audio.paused)
     setPlaying(active.length > 0)
-    if (active.length) setPosition(Math.max(...active.map(audio => audio.currentTime)))
+    if (!active.length) setPosition(event.currentTarget.currentTime)
   }
 
   async function toggle(index) {
     const list = players()
+    const current = playing ? Math.max(...list.filter(audio => !audio.paused).map(audio => audio.currentTime), 0) : position
     list.forEach(audio => audio.pause())
     if (playing && index === selected) return
     const group = index < 0 ? list : [list[index]]
     pauseOtherAudio(group[0])
     select(index)
     setError(false)
-    if (position >= Math.max(...group.map(a => a.duration || duration)) - .05) seek(0)
-    else seek(position)
+    if (current >= Math.max(...group.map(a => a.duration || duration)) - .05) seek(0)
+    else seek(current)
     try {
       await Promise.all(group.map(audio => {
         audio.volume = volume / 100
@@ -125,13 +154,13 @@ function Timeline({ item, api, onDuration, indices }) {
     {(demoMode ? tracks : [item]).map((_, i) => <audio hidden key={i} preload="auto"
       muted={muted.includes(i) || (solo.length > 0 && !solo.includes(i))}
       onError={() => setError(true)} onLoadedMetadata={ready}
-      onPlay={update} onPause={update} onTimeUpdate={update} onEnded={() => {
+      onPlay={update} onPause={update} onEnded={() => {
         if (players().every(a => a.paused)) setPosition(0)
       }} />)}
     <div className="mt-scale">
       {Array.from({ length: divisions + 1 }, (_, i) => <span key={i}>{time(duration * i / divisions)}</span>)}
     </div>
-    <div className="mt-rows" style={{ '--step': 100 / divisions + '%', '--cursor': (duration ? position / duration * 100 : 0) + '%' }}>
+    <div className="mt-rows" style={{ '--step': 100 / divisions + '%', '--paused-cursor': (duration ? position / duration * 100 : 0) + '%' }}>
       {rows.map((row, i) => {
         const index = i - 1
         const active = selected === index
