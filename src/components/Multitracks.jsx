@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Checkbox, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Slider, Spinner } from '@heroui/react'
-import { AudioLines, ChevronRight, Headphones, Volume2, Download, MoreHorizontal, Pause, Play, Plus } from 'lucide-react'
+import { AudioLines, ChevronRight, Drum, Guitar, Headphones, Mic, Music, Piano, Volume2, Download, MoreHorizontal, Pause, Play, Plus } from 'lucide-react'
 import { demoMode, fileSize, multitracks } from '../api/multitracks.js'
 import { pauseOtherAudio } from './audioPlayback.js'
 import AudioScrubber from './AudioScrubber.jsx'
@@ -13,6 +13,14 @@ const format = track => track.format ?? track.name.split('.').pop().toUpperCase(
 const plural = (n, words) => words[new Intl.PluralRules('ru').select(n)] ?? words.many
 const lanes = { one: 'дорожка', few: 'дорожки', many: 'дорожек' }
 
+function instrumentIcon(name) {
+  if (/vocal|vox|choir|вокал|голос|хор/i.test(name)) return Mic
+  if (/drum|kick|snare|percussion|ударн|барабан|перкус/i.test(name)) return Drum
+  if (/piano|keys|synth|пианино|фортепиано|рояль|клавиш|синтезатор/i.test(name)) return Piano
+  if (/guitar|gtr|bass|гитар|бас/i.test(name)) return Guitar
+  return Music
+}
+
 function TrackPicker({ item, api, onDuration }) {
   const [checked, setChecked] = useState([])
   const [loaded, setLoaded] = useState(null)
@@ -24,10 +32,16 @@ function TrackPicker({ item, api, onDuration }) {
 
   return <div className="mt-stack">
     <strong>Выберите дорожки для загрузки</strong>
-    {item.tracks.map((track, index) => <Checkbox key={index} isSelected={checked.includes(index)}
-      onValueChange={value => setChecked(old => value ? [...old, index] : old.filter(i => i !== index))}>
-      {track.name} · {fileSize(track.size)}
-    </Checkbox>)}
+    {item.tracks.map((track, index) => {
+      const Icon = instrumentIcon(track.name)
+      return <Checkbox key={index} isSelected={checked.includes(index)}
+        onValueChange={value => setChecked(old => value ? [...old, index] : old.filter(i => i !== index))}>
+        <span className="flex items-center gap-2">
+          <Icon size={20} className="shrink-0" aria-hidden="true" />
+          {track.name}
+        </span>
+      </Checkbox>
+    })}
     <Button color="primary" isDisabled={!checked.length} onPress={() => setLoaded([...checked].sort((a, b) => a - b))}>
       Загрузить
     </Button>
