@@ -1,10 +1,35 @@
-import { Alert, Button, Select, SelectItem, Spinner } from '@heroui/react'
+import { Alert, Button, Link, Select, SelectItem, Spinner } from '@heroui/react'
 import { useEffect, useState } from 'react'
 import { changeFeedbackStatus, listFeedback } from '../api/feedback.js'
 
 const statuses = { new: 'Новое', in_progress: 'В работе', closed: 'Закрыто' }
 const filters = { all: 'Все статусы', ...statuses }
 const pageSize = 10
+
+function FeedbackMessage({ message }) {
+  const match = /^Песня «(.+)» — (https?:\/\/[^\s]+\/song\/[^\s/?#]+)\r?\n\r?\n/.exec(message)
+  let songPath
+  if (match && URL.canParse(match[2])) {
+    const url = new URL(match[2])
+    if (url.origin === window.location.origin && /^\/song\/[^/]+$/.test(url.pathname)) {
+      songPath = url.pathname
+    }
+  }
+
+  return (
+    <>
+      {songPath && (
+        <Link className="mt-2 [overflow-wrap:anywhere]" href={songPath} isExternal showAnchorIcon rel="noopener noreferrer">
+          Открыть песню «{match[1]}»
+        </Link>
+      )}
+      <details className="mt-2">
+        <summary className="cursor-pointer">Текст обращения</summary>
+        <p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{songPath ? message.slice(match[0].length) : message}</p>
+      </details>
+    </>
+  )
+}
 
 export default function FeedbackInbox({ session, onAccessDenied }) {
   const [filter, setFilter] = useState('all')
@@ -76,10 +101,7 @@ export default function FeedbackInbox({ session, onAccessDenied }) {
               {Object.entries(statuses).map(([value, label]) => <SelectItem key={value}>{label}</SelectItem>)}
             </Select>
           </div>
-          <details className="mt-2">
-            <summary className="cursor-pointer">Текст обращения</summary>
-            <p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{item.message}</p>
-          </details>
+          <FeedbackMessage message={item.message} />
         </article>
       ))}
       {current?.rows && (page > 1 || current.rows.length > pageSize) && (

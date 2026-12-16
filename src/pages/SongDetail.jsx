@@ -1,3 +1,4 @@
+import SongFeedback from '../components/SongFeedback.jsx'
 import { Select, SelectItem, Button, Link, Image, Spinner, Popover, PopoverTrigger, PopoverContent, Slider, Tooltip, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem } from '@heroui/react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
@@ -501,6 +502,7 @@ function Song({ id, playback }) {
 
   return (
     <main className="song-page">
+      <SongFeedback key={song.id} song={song} session={session} loading={authLoading} />
       <div className="song-hero" style={{ ...heroLayout, ...heroPalette }}>
         {song.coverUrl && <img className="song-overview-backdrop" crossOrigin="anonymous" onLoad={extractCoverColors} src={song.coverUrl} alt="" aria-hidden="true" />}
         <SongHeroShader key={id} colors={coverColors} />
