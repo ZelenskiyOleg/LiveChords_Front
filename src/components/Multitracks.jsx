@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
-import { useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import { Button, Checkbox, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Slider, Spinner } from '@heroui/react'
 import { AudioLines, ChevronRight, Drum, Guitar, Headphones, Mic, Music, Piano, Volume2, Download, MoreHorizontal, Pause, Play, Plus } from 'lucide-react'
 import { fileSize, multitracks } from '../api/multitracks.js'
@@ -13,12 +13,21 @@ const format = track => track.format ?? (track.file?.name ?? track.filename ?? t
 const plural = (n, words) => words[new Intl.PluralRules('ru').select(n)] ?? words.many
 const lanes = { one: 'дорожка', few: 'дорожки', many: 'дорожек' }
 
-function instrumentIcon(name) {
-  if (/vocal|vox|choir|вокал|голос|хор/i.test(name)) return Mic
-  if (/drum|kick|snare|percussion|ударн|барабан|перкус/i.test(name)) return Drum
-  if (/piano|keys|synth|пианино|фортепиано|рояль|клавиш|синтезатор/i.test(name)) return Piano
-  if (/guitar|gtr|bass|гитар|бас/i.test(name)) return Guitar
-  return Music
+function GroupIcon({ name, ...props }) {
+  if (name === 'Click & Guide') return <Headphones {...props} />
+  if (/vocal|vox|bgv|choir|вокал|голос|хор/i.test(name)) return <Mic {...props} />
+  if (/drum|kick|snare|perc|loop|ударн|барабан|перкус/i.test(name)) return <Drum {...props} />
+  if (/piano|keys|synth|пианино|фортепиано|рояль|клавиш|синтезатор/i.test(name)) return <Piano {...props} />
+  if (/guitar|gtr|bass|mandolin|\b[ae]g\b|гитар|бас/i.test(name)) return <Guitar {...props} />
+  return <Music {...props} />
+}
+
+function GroupLabel({ name, count }) {
+  return <span className="flex items-center gap-2">
+    <GroupIcon name={name} size={18} className="shrink-0" aria-hidden="true" />
+    {name}
+    <small>{count}</small>
+  </span>
 }
 
 function LoadTracks({ api, item, indices, onCancel, children }) {
@@ -51,8 +60,8 @@ function TrackPicker({ item, api, onDuration }) {
 
   if (loaded) return <>
     <Button size="sm" variant="flat" className="mt-change" onPress={() => setLoaded(null)}>Изменить выбор</Button>
-    <LoadTracks api={api} item={item} indices={loaded}>
-      {data => <Timeline item={data} api={api} onDuration={onDuration} indices={loaded} />}
+    <LoadTracks api={api} item={item} indices={loaded.indices}>
+      {data => <Timeline item={data} api={api} onDuration={onDuration} indices={loaded.indices} headings={loaded.headings} />}
     </LoadTracks>
   </>
 
@@ -67,38 +76,50 @@ function TrackPicker({ item, api, onDuration }) {
     if (!groups.has(group)) groups.set(group, [])
     groups.get(group).push(index)
   })
-  const selected = [...required, ...checked].sort((a, b) => a - b)
+  const optional = Array.from(groups.values()).flat()
+  const allChecked = checked.length === optional.length
+  const groupName = (group, indices) => group ? item.groups?.[group]?.name || item.tracks[indices[0]].name : 'Без группы'
+
+  function loadSelection() {
+    const indices = []
+    const headings = new Map()
+    function addGroup(name, members) {
+      if (!members.length) return
+      headings.set(indices.length, { name, count: members.length })
+      indices.push(...members)
+    }
+    addGroup('Click & Guide', required)
+    groups.forEach((members, group) => addGroup(groupName(group, members), members.filter(i => checked.includes(i))))
+    setLoaded({ indices, headings })
+  }
 
   return <div className="mt-stack">
     <strong>Выберите дорожки для загрузки</strong>
     {required.length > 0 && <small>Загрузятся автоматически — {required.map(i => item.tracks[i].name).join(', ')}</small>}
+    {optional.length > 0 && <Checkbox isSelected={allChecked} isIndeterminate={checked.length > 0 && !allChecked}
+      onValueChange={() => setChecked(allChecked ? [] : optional)}>Выбрать все</Checkbox>}
     {Array.from(groups, ([group, indices]) => (
       <fieldset key={group ?? ''} className="min-w-0">
         <legend className="mb-2 text-sm font-medium">
-          {group ? item.groups?.[group]?.name || item.tracks[indices[0]].name : 'Без группы'}
+          <GroupLabel name={groupName(group, indices)} count={indices.length} />
         </legend>
         <div className="flex flex-wrap gap-x-6 gap-y-3">
-          {indices.map(index => {
-            const track = item.tracks[index]
-            const Icon = instrumentIcon(track.name)
-            return <Checkbox key={index} isSelected={checked.includes(index)}
+          {indices.map(index => (
+            <Checkbox key={index} isSelected={checked.includes(index)}
               onValueChange={value => setChecked(old => value ? [...old, index] : old.filter(i => i !== index))}>
-              <span className="flex items-center gap-2">
-                <Icon size={20} className="shrink-0" aria-hidden="true" />
-                {track.name}
-              </span>
+              {item.tracks[index].name}
             </Checkbox>
-          })}
+          ))}
         </div>
       </fieldset>
     ))}
-    <Button color="primary" isDisabled={!selected.length} onPress={() => setLoaded(selected)}>
+    <Button color="primary" isDisabled={!required.length && !checked.length} onPress={loadSelection}>
       Загрузить
     </Button>
   </div>
 }
 
-export function Timeline({ item, api, onDuration, indices }) {
+export function Timeline({ item, api, onDuration, indices, headings }) {
   const [muted, setMuted] = useState([])
   const [solo, setSolo] = useState([])
   function flip(set, index) {
@@ -152,25 +173,29 @@ export function Timeline({ item, api, onDuration, indices }) {
         const Icon = active && playing ? Pause : Play
         const start = row.offsetSeconds ?? 0
         const length = row.seconds ?? duration
-        return <div key={i} className="mt-lane" data-active={active}>
-          <Button isIconOnly radius="full" isDisabled={!duration || !audioReady} aria-label={(active && playing ? 'Пауза ' : 'Воспроизвести ') + row.name}
-            onPress={() => toggle(index)}><Icon size={16} fill="currentColor" /></Button>
-          <div><strong>{row.name}</strong><small>{i ? [format(row), fileSize(row.size)].filter(Boolean).join(' · ')
-            : tracks.length + ' ' + plural(tracks.length, lanes)}</small>
-            {indices && i > 0 && <div className="mt-controls">
-              <Button size="sm" aria-label={'Mute ' + row.name} aria-pressed={muted.includes(index)}
-                onPress={() => flip(setMuted, index)}>Mute</Button>
-              <Button size="sm" aria-label={'Solo ' + row.name} aria-pressed={solo.includes(index)}
-                onPress={() => flip(setSolo, index)}>Solo</Button>
-            </div>}
+        const heading = headings?.get(index)
+        return <Fragment key={i}>
+          {heading && <h4 className="mt-group-heading"><GroupLabel {...heading} /></h4>}
+          <div className="mt-lane" data-active={active}>
+            <Button isIconOnly radius="full" isDisabled={!duration || !audioReady} aria-label={(active && playing ? 'Пауза ' : 'Воспроизвести ') + row.name}
+              onPress={() => toggle(index)}><Icon size={16} fill="currentColor" /></Button>
+            <div><strong>{row.name}</strong><small>{i ? [format(row), fileSize(row.size)].filter(Boolean).join(' · ')
+              : tracks.length + ' ' + plural(tracks.length, lanes)}</small>
+              {indices && i > 0 && <div className="mt-controls">
+                <Button size="sm" aria-label={'Mute ' + row.name} aria-pressed={muted.includes(index)}
+                  onPress={() => flip(setMuted, index)}>Mute</Button>
+                <Button size="sm" aria-label={'Solo ' + row.name} aria-pressed={solo.includes(index)}
+                  onPress={() => flip(setSolo, index)}>Solo</Button>
+              </div>}
+            </div>
+            <div className="min-w-0 max-[681px]:col-span-full" style={duration && row.seconds ? {
+              marginLeft: start / duration * 100 + '%', width: length / duration * 100 + '%',
+            } : undefined}>
+              <AudioScrubber previewPeaks={i ? waveforms[index]?.peaks : mix} duration={length}
+                currentTime={position - start} onSeek={value => seek(value + start)} />
+            </div>
           </div>
-          <div className="min-w-0 max-[681px]:col-span-full" style={duration && row.seconds ? {
-            marginLeft: start / duration * 100 + '%', width: length / duration * 100 + '%',
-          } : undefined}>
-            <AudioScrubber previewPeaks={i ? waveforms[index]?.peaks : mix} duration={length}
-              currentTime={position - start} onSeek={value => seek(value + start)} />
-          </div>
-        </div>
+        </Fragment>
       })}
       <div className="mt-grid" aria-hidden="true"><i /></div>
     </div>

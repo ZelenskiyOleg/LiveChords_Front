@@ -1332,6 +1332,7 @@ html:has(.library-home) {
 .mt-scale{display:flex;justify-content:space-between;margin:0 var(--pad) 8px var(--start);font-size:13px;color:var(--muted-ink);font-variant-numeric:tabular-nums}
 .mt-scale span{width:0;display:flex;justify-content:center;white-space:nowrap}
 .mt-rows{--cursor:var(--paused-cursor);position:relative;display:grid;gap:8px}
+.mt-group-heading{position:relative;z-index:1;margin:4px 0 0;padding:8px var(--pad);background:var(--sage-light);border-radius:8px;font-size:14px;font-weight:600}
 .mt-lane{display:grid;grid-template-columns:42px minmax(0,calc(var(--label) - 74px)) minmax(0,1fr);align-items:center;gap:16px;min-height:90px;padding:6px var(--pad);border-radius:10px}
 .mt-lane[data-active=true]{background:color-mix(in srgb,var(--sage-light) 60%,var(--surface))}
 .mt-lane>button{width:42px;height:42px;color:inherit;background:color-mix(in srgb,var(--line) 55%,var(--surface))}
