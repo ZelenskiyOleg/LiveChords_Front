@@ -1,7 +1,9 @@
 import { Avatar, Button, Card, Link } from '@heroui/react'
 import { Pause } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { CatalogPlaybackConsumer } from './SongPlayback.jsx'
 import ArtistPhoto from './ArtistPhoto.jsx'
+import { getPublic } from '../api/public.js'
 
 export function SectionHeading({ title, to = '/musics', linkLabel = 'Все' }) {
   return (
@@ -54,7 +56,21 @@ export function PlayIcon({ size = 14, filled = false }) {
 }
 
 function SongPlayButton({ song }) {
-  if (song.audioUrl === null || song.hasAudio === false) return null
+  const [checked, setChecked] = useState(null)
+  const songId = song.publicId ?? song.id
+  const unknown = song.audioUrl === undefined && song.hasAudio == null
+
+  useEffect(() => {
+    if (!unknown) return
+    const request = new AbortController()
+    getPublic('/api/songs/' + encodeURIComponent(songId), request.signal)
+      .then(detail => setChecked({ songId, hasAudio: Boolean(detail.audioUrl) }))
+      .catch(() => {})
+    return () => request.abort()
+  }, [songId, unknown])
+
+  if (song.hasAudio === false || song.audioUrl === null ||
+      !(song.audioUrl || song.hasAudio === true || (unknown && checked?.songId === songId && checked.hasAudio))) return null
   return <CatalogPlaybackConsumer>{player => {
     if (!player) return null
     const active = player.activeId === song.id
