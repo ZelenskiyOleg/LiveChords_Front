@@ -13,6 +13,7 @@ import {
   Plus,
   Redo2,
   Copy,
+  Search,
   Trash2,
   Undo2,
   Upload,
@@ -971,6 +972,7 @@ export default function Editor() {
   )
   const artistField = (
     <AlbumPicker key={'artist-' + (loadKey ?? 'new')} artist
+      startContent={<Search size={16} aria-hidden="true" className="shrink-0 text-default-400" />}
       selected={editor.artistId ? { id: editor.artistId, name: artistName ?? '' } : null}
       disabled={draftSaving || Boolean(editor.coverPending)}
       onSelect={artist => commit(value => {

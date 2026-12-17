@@ -4,7 +4,7 @@ import { catalogPath } from '../api/public.js'
 import usePublic from '../api/usePublic.js'
 import ApiState from './ApiState.jsx'
 
-export default function AlbumPicker({ selected, onSelect, disabled, endContent, artist = false, required = false }) {
+export default function AlbumPicker({ selected, onSelect, disabled, startContent, endContent, artist = false, required = false }) {
   const [query, setQuery] = useState('')
   const state = usePublic(catalogPath(artist ? 'artists' : 'albums', { q: query }), 250)
   const items = state.data?.items ?? []
@@ -16,6 +16,7 @@ export default function AlbumPicker({ selected, onSelect, disabled, endContent, 
       <Autocomplete
         label={artist ? 'Исполнитель' : 'Добавить в альбом'}
         placeholder={endContent ? ' ' : artist ? 'Поиск по имени' : 'Поиск по названию или исполнителю'}
+        startContent={startContent}
         endContent={endContent}
         items={options}
         selectedKey={selected?.id ?? null}

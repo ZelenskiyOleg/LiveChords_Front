@@ -1198,6 +1198,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
+.music-settings input[role="combobox"],
 .editor-release input[role="combobox"] {
   background: transparent;
   padding: 0;
