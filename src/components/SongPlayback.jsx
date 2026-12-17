@@ -9,6 +9,7 @@ import { createSongEvent } from '../api/songEvents.js'
 import { useSongPlaybackEvents } from '../api/useSongEvents.js'
 import { pauseOtherAudio } from './audioPlayback.js'
 import { nextCatalogSong } from './nextCatalogSong.js'
+import VolumeSlider from './VolumeSlider.jsx'
 
 const SongPlaybackContext = createContext(null)
 
@@ -216,13 +217,13 @@ export default function SongPlayback({ children }) {
       })}
       {track && songRoute?.params.id !== track.id && songRoute?.params.id !== String(track.publicId ?? track.id) && (
         <MiniPlayer expanded={expanded} setExpanded={setExpanded} key={track.src} track={track} playing={playing} currentTime={currentTime}
-          duration={duration} error={error} onToggle={() => toggle(track)} onSeek={seek} />
+          duration={duration} volume={volume} setVolume={setVolume} error={error} onToggle={() => toggle(track)} onSeek={seek} />
       )}
     </SongPlaybackContext.Provider>
   )
 }
 
-function MiniPlayer({ expanded, setExpanded, track, playing, currentTime, duration, error, onToggle, onSeek }) {
+function MiniPlayer({ expanded, setExpanded, track, playing, currentTime, duration, volume, setVolume, error, onToggle, onSeek }) {
   const detailsId = useId()
   const formatTime = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
 
@@ -248,7 +249,10 @@ function MiniPlayer({ expanded, setExpanded, track, playing, currentTime, durati
           <Slider size="sm" aria-label="Позиция воспроизведения" minValue={0} maxValue={duration || 1}
             step={0.1} value={Math.min(currentTime, duration)} isDisabled={!duration} onChange={onSeek} />
           <div className="site-song-player-times"><span>{formatTime(currentTime)}</span><span>{formatTime(duration)}</span></div>
-          <Link href={`/song/${encodeURIComponent(track.publicId ?? track.id)}`} underline="hover" size="sm">Открыть песню</Link>
+          <div className="site-song-player-bottom">
+            <Link href={`/song/${encodeURIComponent(track.publicId ?? track.id)}`} underline="hover" size="sm">Открыть песню</Link>
+            <VolumeSlider value={volume} onChange={setVolume} />
+          </div>
         </CardBody>
         {error && <p className="site-song-player-error" role="alert">Не удалось воспроизвести аудиозапись.</p>}
       </Card>

@@ -42,6 +42,7 @@ import PianoChordDiagram from '../components/PianoChordDiagram.jsx'
 import { canUseMultitracks } from '../api/multitracks.js'
 import Multitracks from '../components/Multitracks.jsx'
 import AudioScrubber from '../components/AudioScrubber.jsx'
+import VolumeSlider from '../components/VolumeSlider.jsx'
 import TiltedCard from '../components/TiltedCard.jsx'
 import { SongPlaybackConsumer } from '../components/SongPlayback.jsx'
 import ArtistPhoto from '../components/ArtistPhoto.jsx'
@@ -57,30 +58,6 @@ const LISTEN_LABELS = {
   spotify: 'Слушать в Spotify',
   vkMusic: 'Слушать в VK Музыке',
   youtube: 'Слушать на YouTube',
-}
-
-function VolumeSlider({ value, onChange }) {
-  const [dragging, setDragging] = useState(false)
-
-  useEffect(() => {
-    if (!dragging) return
-    const stop = () => setDragging(false)
-    window.addEventListener('pointerup', stop)
-    window.addEventListener('pointercancel', stop)
-    window.addEventListener('blur', stop)
-    return () => {
-      window.removeEventListener('pointerup', stop)
-      window.removeEventListener('pointercancel', stop)
-      window.removeEventListener('blur', stop)
-    }
-  }, [dragging])
-
-  return <div className="song-volume-wrap" onPointerDownCapture={() => setDragging(true)}>
-    <Slider className="song-volume" classNames={{ thumb: 'song-volume-thumb' }} aria-label="Громкость" size="sm"
-      minValue={0} maxValue={100} step={1} value={value} onChange={onChange}
-      getValueText={current => `${current}%`} />
-    {dragging && <span className="song-volume-value" aria-hidden="true">{value}%</span>}
-  </div>
 }
 
 const CONTENT_TABS = [

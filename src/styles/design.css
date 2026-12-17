@@ -628,12 +628,12 @@ body{font-size:15px}
 .song-audio-controls button:hover{background:#fffefa33}
 .song-audio-controls input{flex:1;min-width:0;height:20px;margin:0;accent-color:#fffefa;cursor:pointer}
 .song-audio-controls input:disabled{cursor:default}
-.song-audio-controls .song-volume-wrap{position:relative;flex:none;width:60px}
-.song-audio-controls .song-volume{width:100%}
-.song-audio-controls .song-volume [data-slot="track"]{border-inline-width:7px;background-clip:padding-box}
-.song-audio-controls .song-volume-value{position:absolute;top:100%;left:0;width:100%;text-align:center}
-.song-audio-controls .song-volume-thumb{display:flex;align-items:center;justify-content:center;width:14px;height:14px}
-.song-audio-controls .song-volume-thumb::after{width:8px;height:8px;flex:none}
+.song-volume-wrap{position:relative;flex:none;width:60px}
+.song-volume-wrap .song-volume{width:100%}
+.song-volume-wrap .song-volume [data-slot="track"]{border-inline-width:7px;background-clip:padding-box}
+.song-volume-wrap .song-volume-value{position:absolute;top:100%;left:0;width:100%;text-align:center;font-size:11px}
+.song-volume-wrap .song-volume-thumb{display:flex;align-items:center;justify-content:center;width:14px;height:14px}
+.song-volume-wrap .song-volume-thumb::after{width:8px;height:8px;flex:none}
 .song-audio-controls span{flex:none;font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media (max-width:620px){.song-cover-player{width:144px;height:144px}}
 
@@ -713,9 +713,10 @@ button,select,label{font-weight:600}
 .site-song-player-cover{display:grid;place-items:center;flex:none;width:32px;height:32px;overflow:hidden;background:var(--line)}
 .site-song-player-cover img{width:100%;height:100%;object-fit:cover}
 .site-song-player-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-.site-song-player .site-song-player-details{gap:8px;padding:8px 14px 14px}
+.site-song-player .site-song-player-details{gap:8px;padding:8px 14px 22px}
 .site-song-player-details[hidden]{display:none}
 .site-song-player-times{display:flex;justify-content:space-between;font-size:12px;font-variant-numeric:tabular-nums}
+.site-song-player-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .site-song-player-error{margin:0;padding:0 14px 8px;font-size:12px;color:var(--destructive)}
 @media print{.site-song-player-space{display:none}}
 @media (prefers-reduced-motion:reduce){.song-audio-panel{transition:none}}
