@@ -59,6 +59,30 @@ const LISTEN_LABELS = {
   youtube: 'Слушать на YouTube',
 }
 
+function VolumeSlider({ value, onChange }) {
+  const [dragging, setDragging] = useState(false)
+
+  useEffect(() => {
+    if (!dragging) return
+    const stop = () => setDragging(false)
+    window.addEventListener('pointerup', stop)
+    window.addEventListener('pointercancel', stop)
+    window.addEventListener('blur', stop)
+    return () => {
+      window.removeEventListener('pointerup', stop)
+      window.removeEventListener('pointercancel', stop)
+      window.removeEventListener('blur', stop)
+    }
+  }, [dragging])
+
+  return <div className="song-volume-wrap" onPointerDownCapture={() => setDragging(true)}>
+    <Slider className="song-volume" classNames={{ thumb: 'song-volume-thumb' }} aria-label="Громкость" size="sm"
+      minValue={0} maxValue={100} step={1} value={value} onChange={onChange}
+      getValueText={current => `${current}%`} />
+    {dragging && <span className="song-volume-value" aria-hidden="true">{value}%</span>}
+  </div>
+}
+
 const CONTENT_TABS = [
   { id: 'lyrics', label: 'Слова', Icon: FileMusic },
   { id: 'translations', label: 'Треки', Icon: AudioLines },
@@ -560,6 +584,7 @@ function Song({ id, playback }) {
                     <AudioScrubber key={song.audioUrl} src={song.audioUrl}
                       currentTime={showAudio ? playback.currentTime : 0}
                       duration={showAudio ? playback.duration : 0} onSeek={playback.seek} />
+                    {showAudio && <VolumeSlider value={playback.volume} onChange={playback.setVolume} />}
                     <span>{formatDuration(showAudio ? playback.currentTime : 0)} / {formatDuration(showAudio ? playback.duration : 0)}</span>
                   </div>
                   {showAudio && playback.error && <p role="alert">Не удалось воспроизвести аудиозапись.</p>}

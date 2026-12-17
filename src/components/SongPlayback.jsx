@@ -29,6 +29,7 @@ export default function SongPlayback({ children }) {
   const [playing, setPlaying] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
+  const [volume, setVolume] = useState(100)
   const [error, setError] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [loadingId, setLoadingId] = useState(null)
@@ -61,6 +62,10 @@ export default function SongPlayback({ children }) {
   }, [authLoading, session, sendEvent])
 
   useLayoutEffect(() => () => pending.current?.abort(), [])
+
+  useLayoutEffect(() => {
+    if (audioRef.current) audioRef.current.volume = volume / 100
+  }, [track, volume])
 
   const toggle = useCallback(async (nextTrack, visitId) => {
     pending.current?.abort()
@@ -186,7 +191,7 @@ export default function SongPlayback({ children }) {
   }
 
   return (
-    <SongPlaybackContext.Provider value={{ session, authLoading, reportEvent, track, playing, currentTime, duration, error, toggle: toggleDetail, seek, setPreparedTrack }}>
+    <SongPlaybackContext.Provider value={{ session, authLoading, reportEvent, track, playing, currentTime, duration, volume, setVolume, error, toggle: toggleDetail, seek, setPreparedTrack }}>
       <CatalogPlaybackContext.Provider value={catalogPlayback}>
         {children}
       </CatalogPlaybackContext.Provider>
