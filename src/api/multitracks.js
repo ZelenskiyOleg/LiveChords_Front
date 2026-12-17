@@ -106,34 +106,102 @@ function serverAdapter(song, session) {
     return { ...item, tracks }
   }
 
+  // Две дорожки одновременно, части каждой отправляются строго по порядку.
+  const jobs = new Map()
+  const lanes = [Promise.resolve(), Promise.resolve()]
+  const lifetime = 60 * 60 * 1000
+  let notify
+
+  function report() {
+    let total = 0
+    let sent = 0
+    let failed = false
+    let expires = Infinity
+    for (const [file, job] of jobs) {
+      total += file.size
+      sent += job.sent
+      failed ||= Boolean(job.error)
+      if (job.id) expires = Math.min(expires, job.expires)
+    }
+    const percent = total ? Math.floor(100 * sent / total) : null
+    notify?.(percent, failed, expires)
+  }
+
+  async function upload(file, job) {
+    const { signal } = job.controller
+    signal.throwIfAborted()
+    const info = { filename: file.name, size: previews.get(file)?.size ?? file.size }
+    const id = await (await request(root + '/uploads', 'POST', info, signal)).json()
+    while (job.sent < file.size) {
+      const part = file.slice(job.sent, job.sent + chunkSize)
+      const started = Date.now()
+      await request(chunkUrl(id, job.sent), 'PUT', part, signal)
+      job.sent += part.size
+      job.expires = started + lifetime
+      if (job.sent === file.size) job.id = id
+      report()
+    }
+  }
+
+  function prepare(tracks, listener, saving = false) {
+    notify = listener
+    const files = new Set(tracks.map(t => t.file).filter(file => !stored.has(file)))
+    for (const [file, job] of jobs) {
+      if (!files.has(file) || (saving && (job.error || (job.id && job.expires <= Date.now())))) {
+        job.controller.abort()
+        jobs.delete(file)
+      }
+    }
+    for (const file of files) {
+      if (jobs.has(file)) continue
+      const job = { controller: new AbortController(), sent: 0 }
+      jobs.set(file, job)
+      job.done = lanes.shift().then(() => upload(file, job)).catch(error => {
+        if (job.controller.signal.aborted) return
+        job.error = error
+        report()
+      })
+      lanes.push(job.done)
+    }
+    report()
+  }
+
+  function cancelUploads() {
+    notify = undefined
+    for (const job of jobs.values()) job.controller.abort()
+    jobs.clear()
+  }
+
   return {
     list: async () => (await request(listUrl)).json(),
     load,
     preview: (item, index) => item.tracks[index].file,
     download: async item => archive(await load(item, undefined, undefined, true), song),
     remove: item => request(itemUrl(item), 'DELETE'),
+    prepare,
+    cancelUploads,
     async save({ id, revision, tracks, ...fields }, progress) {
-      const total = tracks.reduce((sum, t) => sum + (stored.has(t.file) ? 0 : t.file.size), 0)
-      const manifest = []
-      let sent = 0
-      for (const { file, ...track } of tracks) {
-        const filename = file.name
-        const size = previews.get(file)?.size ?? file.size
-        let trackId = stored.get(file)
-        if (!trackId) {
-          trackId = await (await request(root + '/uploads', 'POST', { filename, size })).json()
-          for (let offset = 0; offset < size; offset += chunkSize) {
-            const part = file.slice(offset, offset + chunkSize)
-            await request(chunkUrl(trackId, offset), 'PUT', part)
-            sent += part.size
-            progress?.(Math.floor(99 * sent / total))
-          }
+      const update = percent => progress?.(percent == null ? null : Math.min(percent, 99))
+      prepare(tracks, update, true)
+      // Во время долгой передачи последние файлы могут пережить срок хранения первых.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const batch = [...jobs.values()]
+        await Promise.all(batch.map(job => job.done))
+        for (const job of batch) {
+          job.controller.signal.throwIfAborted()
+          if (job.error) throw job.error
         }
-        manifest.push({ ...track, id: trackId, filename, size })
+        if (!batch.some(job => job.expires <= Date.now())) break
+        if (attempt) throw new Error('expired')
+        prepare(tracks, update, true)
       }
+      const manifest = tracks.map(({ file, ...track }) => ({
+        ...track, id: stored.get(file) ?? jobs.get(file).id, filename: file.name, size: previews.get(file)?.size ?? file.size,
+      }))
       const response = await request(id ? itemUrl({ id, revision }) : listUrl, id ? 'PUT' : 'POST',
         { ...fields, tracks: manifest })
       const saved = await response.json()
+      cancelUploads()
       progress?.(100)
       return saved
     },

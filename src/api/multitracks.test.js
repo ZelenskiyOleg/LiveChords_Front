@@ -112,6 +112,73 @@ test('Структура ZIP относится к конкретной аран
   assert.equal(data.tracks[0].offsetSeconds, 0.5)
   assert.equal(data.tracks[0].level, 70)
 })
+
+test('Сохранение ждёт фоновой передачи и использует последние настройки без повторной загрузки', async t => {
+  const api = multitracks({ id: 'song' }, { isSuperAdmin: true, csrfToken: 'token' }, false)
+  const file = new File(['abc'], 'bass.wav')
+  const started = Promise.withResolvers()
+  const finish = Promise.withResolvers()
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url, { body }) => {
+    calls.push(url)
+    if (url.endsWith('/uploads')) return Response.json('bass')
+    if (url.includes('/chunks/')) {
+      started.resolve()
+      await finish.promise
+      return new Response(null, { status: 204 })
+    }
+    return Response.json(JSON.parse(body))
+  })
+  api.prepare([{ file }])
+  await started.promise
+  api.prepare([{ file, name: 'Бас' }])
+  const saving = api.save({ tracks: [{ file, name: 'Бас', offsetSeconds: 2 }] })
+  assert.equal(calls.length, 2)
+  finish.resolve()
+  const saved = await saving
+  assert.equal(calls.length, 3)
+  assert.equal(saved.tracks[0].id, 'bass')
+  assert.equal(saved.tracks[0].offsetSeconds, 2)
+})
+
+test('После часа редактор повторно загружает временный файл при сохранении', async t => {
+  const api = multitracks({ id: 'song' }, { isSuperAdmin: true, csrfToken: 'token' }, false)
+  const tracks = [{ file: new File(['abc'], 'bass.wav') }]
+  const ready = Promise.withResolvers()
+  let uploads = 0
+  let now = 0
+  t.mock.method(Date, 'now', () => now)
+  t.mock.method(globalThis, 'fetch', async (url, { body }) => {
+    if (url.endsWith('/uploads')) return Response.json(String(++uploads))
+    if (url.includes('/chunks/')) return new Response(null, { status: 204 })
+    return Response.json(JSON.parse(body))
+  })
+  api.prepare(tracks, percent => { if (percent === 100) ready.resolve() })
+  await ready.promise
+  now += 3600001
+  const saved = await api.save({ tracks })
+  assert.equal(saved.tracks[0].id, '2')
+})
+
+test('Удаление дорожки и закрытие формы отменяют запросы и очередь', async t => {
+  const api = multitracks({ id: 'song' }, { isSuperAdmin: true, csrfToken: 'token' }, false)
+  const tracks = [1, 2, 3].map(n => ({ file: new File(['abc'], n + '.wav') }))
+  const signals = []
+  t.mock.method(globalThis, 'fetch', async (_, { signal }) => {
+    signal.throwIfAborted()
+    signals.push(signal)
+    return new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+  })
+  api.prepare(tracks)
+  await Promise.resolve()
+  assert.equal(signals.length, 2)
+  api.prepare([tracks[1]])
+  assert.equal(signals[0].aborted, true)
+  assert.equal(signals[1].aborted, false)
+  api.cancelUploads()
+  assert.equal(signals[1].aborted, true)
+})
+
 test('Выбранные дорожки загружаются параллельно с ограничением и сохраняют порядок', async t => {
   const api = multitracks({ id: 'song' }, { isSuperAdmin: true }, false)
   const tracks = Array.from({ length: 7 }, (_, id) => ({ id, size: 1, filename: id + '.wav' }))

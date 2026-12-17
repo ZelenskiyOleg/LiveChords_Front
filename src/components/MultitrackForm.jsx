@@ -59,6 +59,21 @@ export default function MultitrackForm({ song, item, api, onClose, onSaved }) {
   const target = useRef(null)
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState(null)
+  const [uploadWarning, setUploadWarning] = useState('')
+  useEffect(() => () => api.cancelUploads?.(), [api])
+  useEffect(() => {
+    if (busy) return
+    let timer
+    api.prepare?.(tracks, (percent, failed, expires) => {
+      clearTimeout(timer)
+      setProgress(percent)
+      setUploadWarning(failed ? 'Часть дорожек не загрузилась. При сохранении повторим загрузку.' : '')
+      if (!failed && Number.isFinite(expires)) {
+        timer = setTimeout(() => setUploadWarning('Срок хранения части файлов истёк. При сохранении загрузим их заново.'), Math.max(0, expires - Date.now()))
+      }
+    })
+    return () => clearTimeout(timer)
+  }, [api, tracks, busy])
   const [error, setError] = useState('')
   const picker = useRef(null)
   const title = item ? 'Редактировать мультитрек' : 'Добавить мультитрек'
@@ -139,7 +154,6 @@ export default function MultitrackForm({ song, item, api, onClose, onSaved }) {
     if (sections.some(s => s.endSeconds > duration)) return setError('Части выходят за конец мультитрека. Измените их границы или удалите их.')
     setBusy(true)
     setError('')
-    setProgress(null)
     try {
       const savedTracks = mixed.map(({ file, uid, group, name, size, seconds, offsetSeconds, autoClick, color, level, gain }) =>
         ({ file, uid, group, name: name.trim(), size, seconds, offsetSeconds, autoClick, color, level, gain }))
@@ -160,6 +174,7 @@ export default function MultitrackForm({ song, item, api, onClose, onSaved }) {
     } catch (cause) {
       const messages = {
         conflict: 'Аранжировка уже изменена. Обновите страницу и откройте её заново.',
+        expired: 'Истёк срок хранения временных файлов. Повторите сохранение.',
         session: 'Проверьте вход в аккаунт и права доступа.',
         format: 'Содержимое файла не соответствует формату WAV, FLAC или MP3.',
         invalid: 'Проверьте параметры аранжировки и файлы дорожек.',
@@ -201,6 +216,10 @@ export default function MultitrackForm({ song, item, api, onClose, onSaved }) {
             </Button>
           </div>
         </div>
+        {!busy && progress != null && (uploadWarning
+          ? <small role="alert">{uploadWarning}</small>
+          : <Progress size="sm" label={progress === 100 ? 'Дорожки загружены. Временные файлы хранятся один час.' : 'Фоновая загрузка дорожек'}
+              value={progress} showValueLabel />)}
         {tracks.map((t, i) => !t.seconds && t.file && <TrackMetadata key={t.uid} file={t.file}
           onReady={seconds => edit(i + 1, { seconds })}
           onError={() => setError('Не удалось прочитать ' + t.file.name)} />)}
