@@ -4,9 +4,9 @@ import { demoAdapter } from './multitracksDemo.js'
 export const demoMode = true
 export const canUseMultitracks = (session, loading) => loading === false && session?.isSuperAdmin === true
 
-export function validateTracks(tracks, minimum = 2) {
-  if (tracks.length < minimum || tracks.length > 48) return 'Выберите от 2 до 48 дорожек.'
-  if (tracks.some(t => !/\.(wav|flac|mp3)$/i.test(t.name))) return 'Допустимы только WAV, FLAC и MP3.'
+export function validateTracks(tracks, minimum = 1) {
+  if (tracks.length < minimum || tracks.length > 48) return 'Выберите от 1 до 48 дорожек.'
+  if (tracks.some(t => !/\.(wav|flac|mp3)$/i.test(t.file?.name ?? t.name))) return 'Допустимы только WAV, FLAC и MP3.'
   if (tracks.some(t => !t.size || t.size > 512 * 2 ** 20)) return 'Файл пуст или превышает 512 МиБ.'
   if (tracks.reduce((sum, t) => sum + t.size, 0) > 4 * 2 ** 30) return 'Общий размер превышает 4 ГиБ.'
   return ''

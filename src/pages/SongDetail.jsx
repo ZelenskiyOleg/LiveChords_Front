@@ -1,7 +1,7 @@
 import SongFeedback from '../components/SongFeedback.jsx'
 import { Select, SelectItem, Button, Link, Image, Spinner, Popover, PopoverTrigger, PopoverContent, Slider, Tooltip, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem } from '@heroui/react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   RotateCcw,
@@ -430,7 +430,9 @@ function Song({ id, playback }) {
   const tabs = allowed ? CONTENT_TABS.toSpliced(2, 0, {
     id: 'multitracks', label: 'Мультитреки', Icon: SlidersVertical,
   }) : CONTENT_TABS
-  const contentTab = !allowed && selectedTab === 'multitracks' ? 'lyrics' : selectedTab
+  const [params] = useSearchParams()
+  const creating = allowed && params.get('multitrack') === 'new'
+  const contentTab = creating ? 'multitracks' : !allowed && selectedTab === 'multitracks' ? 'lyrics' : selectedTab
   if (selectedTab !== contentTab) setContentTab(contentTab)
   const [instrument, setInstrument] = useState('Гитара')
   const activeTrack = playback.track

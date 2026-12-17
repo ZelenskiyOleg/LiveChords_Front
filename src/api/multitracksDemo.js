@@ -1,7 +1,5 @@
 // Короткие синтезированные партии для проверки плеера без внешних ресурсов.
-function sample(name, frequency) {
-  const rate = 16000
-  const samples = rate * 12
+function wav(name, rate, samples, write) {
   const bytes = new Uint8Array(44 + samples * 2)
   const view = new DataView(bytes.buffer)
   const put = (offset, value) => view.setUint32(offset, value, true)
@@ -14,17 +12,43 @@ function sample(name, frequency) {
   put(32, 16 * 65536 + 2)
   bytes.set(new TextEncoder().encode('data'), 36)
   put(40, samples * 2)
-  for (let i = 0; i < samples; i++) {
-    const t = i / rate
-    const note = [1, 1.25, 1.5, 2, 1.5, 1.25][Math.floor(t * 2) % 6]
-    const envelope = Math.sin(Math.PI * (t % 0.5) * 2) * Math.exp(-5 * (t % 0.5))
-    view.setInt16(44 + i * 2, 9000 * envelope * Math.sin(2 * Math.PI * frequency * note * t), true)
-  }
+  write(view)
   const file = new File([bytes], name + '.wav', { type: 'audio/wav' })
   return { file, name: file.name, size: file.size }
 }
 
-function examples(song) {
+function sample(name, frequency) {
+  const rate = 16000
+  const samples = rate * 12
+  return wav(name, rate, samples, view => {
+    for (let i = 0; i < samples; i++) {
+      const t = i / rate
+      const note = [1, 1.25, 1.5, 2, 1.5, 1.25][Math.floor(t * 2) % 6]
+      const envelope = Math.sin(Math.PI * (t % 0.5) * 2) * Math.exp(-5 * (t % 0.5))
+      view.setInt16(44 + i * 2, 9000 * envelope * Math.sin(2 * Math.PI * frequency * note * t), true)
+    }
+  })
+}
+
+export function clickTrack(bpm, seconds, meter) {
+  const [, beats, unit] = /^\s*([1-9]\d?)\s*\/\s*(1|2|4|8|16|32)\s*$/.exec(meter) ?? ['', '4', '4']
+  const rate = 8000
+  const samples = Math.ceil(seconds * rate)
+  const step = Math.max(1, rate * 60 / bpm * 4 / Number(unit))
+  return wav('Click', rate, samples, view => {
+    for (let beat = 0; beat * step < samples; beat++) {
+      const start = Math.round(beat * step)
+      const frequency = beat % Number(beats) === 0 ? 1600 : 1000
+      const length = Math.min(samples - start, rate * 0.04, step)
+      for (let i = 0; i < length; i++) {
+        const t = i / rate
+        view.setInt16(44 + (start + i) * 2, 14000 * Math.exp(-130 * t) * Math.sin(2 * Math.PI * frequency * t), true)
+      }
+    }
+  })
+}
+
+export function examples(song) {
   return ['Original', 'Acoustic'].map((name, i) => ({
     id: 'demo-' + i, name, musicalKey: song.musicalKey, bpm: song.bpm,
     tracks: [sample(i ? 'Guitar' : 'Piano', i ? 330 : 220), sample('Bass', 110)],

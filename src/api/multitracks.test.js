@@ -17,10 +17,10 @@ test('Доступ только после определения сессии �
 test('Ограничения количества, расширений, индивидуального и общего размера', () => {
   const max = 512 * 2 ** 20
   const files = (n, size = 1, name = 'test.WAV') => Array(n).fill({ name, size })
-  for (const valid of [files(2), files(48), files(8, max), files(2, 1, 'a.mp3'), files(2, 1, 'a.flac')]) {
+  for (const valid of [files(1), [{ name: "Бас", size: 1, file: { name: "bass.wav" } }], files(2), files(48), files(8, max), files(2, 1, 'a.mp3'), files(2, 1, 'a.flac')]) {
     assert.equal(validateTracks(valid), '')
   }
-  for (const invalid of [files(1), files(49), files(2, 0), files(2, max + 1), files(9, max), files(2, 1, 'a.wav.exe')]) {
+  for (const invalid of [files(0), files(49), files(2, 0), files(2, max + 1), files(9, max), files(2, 1, 'a.wav.exe')]) {
     assert.ok(validateTracks(invalid))
   }
 })

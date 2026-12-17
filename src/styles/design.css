@@ -1302,6 +1302,8 @@ html:has(.library-home) {
 .mt-heading,.mt-footer{flex-wrap:wrap}
 .mt-heading>:first-child{flex-basis:auto}
 .mt-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#multitrack-form input[data-slot="input"]:focus-visible{outline:0!important}
+#multitrack-form [data-slot="input-wrapper"]:focus-within{box-shadow:inset 0 0 0 1px var(--muted-ink)}
 .mt-stack .mt-drop{height:auto;min-height:64px;white-space:normal;border-style:dashed}
 .mt-footer>small,.mt-footer>p{width:100%}
 .mt-footer [role="alert"],.mt-stack [role="alert"]{color:var(--destructive);font-size:14px}

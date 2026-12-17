@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
 import { Button, Checkbox, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Slider, Spinner } from '@heroui/react'
 import { AudioLines, ChevronRight, Drum, Guitar, Headphones, Mic, Music, Piano, Volume2, Download, MoreHorizontal, Pause, Play, Plus } from 'lucide-react'
 import { demoMode, fileSize, multitracks } from '../api/multitracks.js'
-import { pauseOtherAudio } from './audioPlayback.js'
+import { time, useMultitrackPlayback } from './useMultitrackPlayback.js'
+import { mixPeaks, useTrackPeaks } from './waveformPeaks.js'
 import AudioScrubber from './AudioScrubber.jsx'
 import MultitrackForm from './MultitrackForm.jsx'
 
-const time = value => Math.floor(value / 60) + ':' + String(Math.floor(value % 60)).padStart(2, '0')
-const placeholder = Array.from({ length: 96 }, (_, i) => .2 + .55 * Math.abs(Math.sin(i * 3.8) * Math.cos(i * .15)))
 
-const format = track => track.format ?? track.name.split('.').pop().toUpperCase()
+const format = track => track.format ?? (track.file?.name ?? track.name).split('.').pop().toUpperCase()
 const plural = (n, words) => words[new Intl.PluralRules('ru').select(n)] ?? words.many
 const lanes = { one: 'дорожка', few: 'дорожки', many: 'дорожек' }
 
@@ -48,23 +48,19 @@ function TrackPicker({ item, api, onDuration }) {
   </div>
 }
 
-function Timeline({ item, api, onDuration, indices }) {
+export function Timeline({ item, api, onDuration, indices }) {
   const [muted, setMuted] = useState([])
   const [solo, setSolo] = useState([])
   function flip(set, index) {
     set(old => old.includes(index) ? old.filter(i => i !== index) : [...old, index])
   }
-  const root = useRef(null)
-  const [selected, select] = useState(-1)
-  const [playing, setPlaying] = useState(false)
-  const [position, setPosition] = useState(0)
-  const [volume, setVolume] = useState(82)
-  const [error, setError] = useState(false)
   const [sources, setSources] = useState([])
   const [duration, setDuration] = useState(item.durationSeconds || 0)
-  const tracks = indices ? indices.map(i => item.tracks[i]) : item.tracks
+  const tracks = useMemo(() => indices ? indices.map(i => item.tracks[i]) : item.tracks, [indices, item])
+  const waveforms = useTrackPeaks(tracks)
+  const mix = useMemo(() => mixPeaks(tracks, waveforms, duration), [tracks, waveforms, duration])
   const rows = [{ name: 'Весь микс' }, ...tracks]
-  const players = () => Array.from(root.current.querySelectorAll('audio'))
+  const { root, selected, playing, position, volume, setVolume, error, setError, players, end, seek, toggle, onPause } = useMultitrackPlayback(duration)
 
   useEffect(() => {
     const elements = Array.from(root.current.querySelectorAll('audio'))
@@ -77,76 +73,15 @@ function Timeline({ item, api, onDuration, indices }) {
       elements.forEach(audio => audio.pause())
       urls.forEach(url => { if (url.startsWith('blob:')) URL.revokeObjectURL(url) })
     }
-  }, [api, item, indices])
-
-  // Двигаем курсор на каждом кадре без перерисовки списка дорожек в React.
-  useEffect(() => {
-    if (!playing || !duration) return
-    const rowsElement = root.current.querySelector('.mt-rows')
-    const elements = Array.from(root.current.querySelectorAll('audio'))
-    let frame
-    let lastUpdate = 0
-    function draw(now) {
-      let current = -1
-      for (const audio of elements) {
-        if (!audio.paused) current = Math.max(current, audio.currentTime)
-      }
-      if (current >= 0) {
-        rowsElement.style.setProperty('--cursor', Math.min(current / duration, 1) * 100 + '%')
-        if (now - lastUpdate >= 100) {
-          lastUpdate = now
-          setPosition(current)
-        }
-      }
-      frame = requestAnimationFrame(draw)
-    }
-    frame = requestAnimationFrame(draw)
-    return () => {
-      cancelAnimationFrame(frame)
-      rowsElement.style.removeProperty('--cursor')
-    }
-  }, [playing, duration])
+  }, [api, item, indices, root])
 
   function ready() {
     const list = players()
-    const length = Math.max(...list.map(audio => Number.isFinite(audio.duration) ? audio.duration : 0))
+    if (list.some(audio => !Number.isFinite(audio.duration))) return
+    const length = Math.max(...list.map(end))
     setDuration(length)
     if (!indices || indices.length === item.tracks.length) onDuration(length)
     setSources(list.map(audio => audio.src))
-  }
-
-  function seek(value) {
-    for (const audio of players()) audio.currentTime = Math.min(value, audio.duration || value)
-    setPosition(value)
-  }
-
-  function update(event) {
-    const active = players().filter(audio => !audio.paused)
-    setPlaying(active.length > 0)
-    if (!active.length) setPosition(event.currentTarget.currentTime)
-  }
-
-  async function toggle(index) {
-    const list = players()
-    const current = playing ? Math.max(...list.filter(audio => !audio.paused).map(audio => audio.currentTime), 0) : position
-    list.forEach(audio => audio.pause())
-    if (playing && index === selected) return
-    const group = index < 0 ? list : [list[index]]
-    pauseOtherAudio(group[0])
-    select(index)
-    setError(false)
-    if (current >= Math.max(...group.map(a => a.duration || duration)) - .05) seek(0)
-    else seek(current)
-    try {
-      await Promise.all(group.map(audio => {
-        audio.volume = volume / 100
-        return audio.play()
-      }))
-    } catch (cause) {
-      if (cause.name === 'AbortError') return
-      list.forEach(audio => audio.pause())
-      setError(true)
-    }
   }
 
   const divisions = Math.min(6, Math.max(1, Math.floor(duration)))
@@ -154,9 +89,9 @@ function Timeline({ item, api, onDuration, indices }) {
     {(demoMode ? tracks : [item]).map((_, i) => <audio hidden key={i} preload="auto"
       muted={muted.includes(i) || (solo.length > 0 && !solo.includes(i))}
       onError={() => setError(true)} onLoadedMetadata={ready}
-      onPlay={update} onPause={update} onEnded={() => {
-        if (players().every(a => a.paused)) setPosition(0)
-      }} />)}
+      data-gain={demoMode ? tracks[i].gain : undefined}
+      data-offset={demoMode ? tracks[i].offsetSeconds ?? 0 : 0}
+      onPause={onPause} />)}
     <div className="mt-scale">
       {Array.from({ length: divisions + 1 }, (_, i) => <span key={i}>{time(duration * i / divisions)}</span>)}
     </div>
@@ -165,10 +100,12 @@ function Timeline({ item, api, onDuration, indices }) {
         const index = i - 1
         const active = selected === index
         const Icon = active && playing ? Pause : Play
+        const start = row.offsetSeconds ?? 0
+        const length = row.seconds ?? duration
         const available = demoMode || i === 0
-        const src = demoMode ? (row.size > 32 * 2 ** 20 ? null : sources[index]) : i ? null : sources[0]
+        const src = !demoMode && !i ? sources[0] : null
         return <div key={i} className="mt-lane" data-active={active}>
-          <Button isIconOnly radius="full" isDisabled={!available} aria-label={(active && playing ? 'Пауза ' : 'Воспроизвести ') + row.name}
+          <Button isIconOnly radius="full" isDisabled={!available || !duration || sources.length === 0} aria-label={(active && playing ? 'Пауза ' : 'Воспроизвести ') + row.name}
             onPress={() => toggle(index)}><Icon size={16} fill="currentColor" /></Button>
           <div><strong>{row.name}</strong><small>{i ? [format(row), fileSize(row.size)].filter(Boolean).join(' · ')
             : tracks.length + ' ' + plural(tracks.length, lanes)}</small>
@@ -179,7 +116,12 @@ function Timeline({ item, api, onDuration, indices }) {
                 onPress={() => flip(setSolo, index)}>Solo</Button>
             </div>}
           </div>
-          <AudioScrubber src={src} previewPeaks={placeholder} duration={duration} currentTime={position} onSeek={seek} />
+          <div className="min-w-0 max-[681px]:col-span-full" style={duration && row.seconds ? {
+            marginLeft: start / duration * 100 + '%', width: length / duration * 100 + '%',
+          } : undefined}>
+            <AudioScrubber src={src} previewPeaks={i ? waveforms[index]?.peaks : mix} duration={length}
+              currentTime={position - start} onSeek={value => seek(value + start)} />
+          </div>
         </div>
       })}
       <div className="mt-grid" aria-hidden="true"><i /></div>
@@ -189,7 +131,7 @@ function Timeline({ item, api, onDuration, indices }) {
       <strong><Headphones size={20} />{rows[selected + 1].name}</strong>
       <b>{time(position)}  /  {time(duration)}</b>
       <Slider size="sm" aria-label="Громкость" value={volume} startContent={<Volume2 size={20} />}
-        onChange={value => { setVolume(value); players().forEach(audio => { audio.volume = value / 100 }) }} />
+        onChange={value => { setVolume(value); players().forEach(audio => { audio.volume = value / 100 * Number(audio.dataset.gain ?? 1) }) }} />
     </div>
   </div>
 }
@@ -255,6 +197,19 @@ function Arrangement({ item, api, onAction, onDuration }) {
 
 export default function Multitracks({ song, session }) {
   const api = useMemo(() => multitracks(song, session, false), [song, session])
+  return <MultitrackWorkspace song={song} api={api} />
+}
+
+export function MultitrackWorkspace({ song, api }) {
+  const [params, setParams] = useSearchParams()
+  const creating = params.get('multitrack') === 'new'
+  function showCreatePage(show) {
+    const next = new URLSearchParams(params)
+    if (show) next.set('multitrack', 'new')
+    else next.delete('multitrack')
+    setParams(next, { replace: !show })
+  }
+
   const [revision, setRevision] = useState(0)
   const [items, setItems] = useState(null)
   const [dialog, setDialog] = useState(null)
@@ -269,6 +224,7 @@ export default function Multitracks({ song, session }) {
   }, [api, revision])
 
   function saved(text) {
+    if (creating) showCreatePage(false)
     setDialog(null)
     setMessage(text + (demoMode ? ' локально.' : '.'))
     setItems(null)
@@ -291,10 +247,12 @@ export default function Multitracks({ song, session }) {
     finally { setDeleting(false) }
   }
 
+  if (creating) return <MultitrackForm song={song} api={api} onSaved={saved} onClose={() => showCreatePage(false)} />
+
   return <section className="mt-stack">
     <div className="mt-row mt-heading">
       <h2>Мультитреки {items && <span>{items.length}</span>}</h2>
-      <Button color="primary" isDisabled={!items} onPress={() => open({ action: 'add' })}><Plus size={16} />Добавить мультитрек</Button>
+      <Button color="primary" isDisabled={!items} onPress={() => showCreatePage(true)}><Plus size={16} />Добавить мультитрек</Button>
     </div>
     {message && <p role="status">{message}</p>}
     {items === null && <Spinner label="Загрузка мультитреков" />}

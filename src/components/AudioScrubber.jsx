@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { waveformPeaks } from './waveformPeaks.js'
 import { Waveform } from './audio-ui/waveform/react'
 
 /*
@@ -42,18 +43,7 @@ export default function AudioScrubber({ src, previewPeaks, currentTime = 0, dura
         context = new AudioContext()
         const buffer = await context.decodeAudioData(bytes)
         if (controller.signal.aborted) return
-        const peaks = Array.from({ length: 160 }, (_, index) => {
-          const start = Math.floor(index * buffer.length / 160)
-          const end = Math.floor((index + 1) * buffer.length / 160)
-          let peak = 0
-          for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
-            const samples = buffer.getChannelData(channel)
-            for (let i = start; i < end; i += 1) peak = Math.max(peak, Math.abs(samples[i]))
-          }
-          return peak
-        })
-        const max = Math.max(...peaks, 0.001)
-        setData(peaks.map(value => value / max))
+        setData(waveformPeaks(buffer, 160))
       } catch {
         // При недоступном анализе файла перемотка остаётся рабочей.
       } finally {
