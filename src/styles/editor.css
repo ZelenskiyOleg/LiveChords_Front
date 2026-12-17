@@ -420,7 +420,7 @@
 
 .composition-layout {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -455,6 +455,7 @@
   list-style: none;
 }
 
+.composition-column > .composition-track { margin-top: 0; }
 .composition-track:empty { display: none; }
 
 .composition-row {
@@ -496,7 +497,7 @@
   overflow-wrap: anywhere;
 }
 
-.composition-chip > span {
+.composition-chip > span:first-child {
   color: var(--muted-ink);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -524,11 +525,35 @@
   .composition-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
-.composition-actions {
+.composition-row-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
+  flex: none;
+}
+
+.composition-row .composition-row-actions button {
+  min-width: 26px;
+  width: 26px;
+  height: 30px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .composition-row:not(:hover):not(:focus-within) .composition-row-actions {
+    width: 0;
+    overflow: hidden;
+    opacity: 0;
+  }
+}
+
+.editor-year-field {
+  display: flex;
+  align-items: end;
+  gap: 2px;
+  min-width: 0;
+}
+
+.editor-year-field > :first-child {
+  flex: 1;
+  min-width: 0;
 }
 
 .public-representation {
@@ -838,10 +863,6 @@
     font-size: 17px;
   }
 
-  .composition-actions .editor-outline-button:not(.square) {
-    flex: 1 1 auto;
-  }
-
   .editor-person-row {
     grid-template-columns: 1fr 1fr 30px;
     gap: 5px;
@@ -1136,6 +1157,7 @@
 }
 
 .editor-create .editor-page-title {
+  align-items: center;
   flex-wrap: wrap;
 }
 
@@ -1169,6 +1191,21 @@
   padding: 0;
 }
 
+.editor-release > .editor-tab-fields {
+  align-self: stretch;
+  align-content: space-between;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.editor-release input[role="combobox"] {
+  background: transparent;
+  padding: 0;
+  border: 0;
+  min-height: 0;
+  height: auto;
+}
+
 .editor-properties .editor-release {
   width: 100%;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -1178,6 +1215,8 @@
 .editor-properties .cover-upload-content {
   padding: 0;
   justify-content: center;
+  align-self: stretch;
+  align-content: space-between;
 }
 
 .editor-release :is(.editor-upload-placeholder, .editor-cover-preview) {
@@ -1196,6 +1235,16 @@
 
 .editor-create .editor-toolbar-group {
   flex-wrap: wrap;
+}
+
+.editor-document :is(.editor-section-card, .composition-column) {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.editor-document .composition-chip {
+  border-radius: 0;
 }
 
 .editor-document .composition-section {
@@ -1218,8 +1267,174 @@
   }
 }
 
+.editor-create .editor-toolbar:has(.composition-heading) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+}
+
+.editor-toolbar .composition-heading {
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  align-self: stretch;
+  margin: 0;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
+}
+
+@media (max-width: 540px) {
+  .editor-create .editor-toolbar:has(.composition-heading) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .editor-toolbar .composition-heading h2 {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+}
+
 @media (min-width: 1160px), (min-width: 800px) and (max-width: 979px) {
   .editor-document {
-    grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+    padding-inline: 9px;
   }
+
+  .editor-document .composition-section {
+    align-self: stretch;
+    border-left: 1px solid var(--line);
+  }
+
+  .editor-document,
+  .editor-create .editor-toolbar:has(.composition-heading) {
+    grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+    column-gap: 16px;
+  }
+}
+
+.editor-create-layout input.editor-bpm {
+  appearance: textfield;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font-size: inherit;
+}
+
+.editor-bpm::-webkit-inner-spin-button,
+.editor-bpm::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.editor-release label.editor-album-toggle {
+  flex: none;
+  margin: 0;
+  padding: 4px;
+}
+
+.editor-album-toggle [data-slot="wrapper"] {
+  margin: 0;
+}
+
+.cover-upload-content button.editor-cover-drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 160px);
+  height: auto;
+  aspect-ratio: 1;
+  padding: 8px;
+  overflow: hidden;
+  white-space: normal;
+  background: var(--paper);
+}
+
+.editor-cover-drop .editor-cover-preview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.editor-cover-drop .editor-cover-preview + span {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  padding: 6px;
+  background: rgb(0 0 0 / 65%);
+  color: white;
+  font-size: 12px;
+}
+
+.editor-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  padding-right: 6px;
+  border-radius: 12px;
+  background: hsl(var(--heroui-default-100));
+}
+
+.editor-mode-bar .editor-section-tabs {
+  min-width: 0;
+}
+
+.editor-mode-bar .editor-history-controls {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.editor-create-layout[data-expanded="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.editor-create-layout[data-expanded="true"] .editor-properties {
+  display: none;
+}
+
+@media (min-width: 760px) {
+  .editor-create-layout[data-expanded="true"] .editor-sections {
+    display: block;
+    columns: 2;
+    column-gap: 16px;
+  }
+
+  .editor-create-layout[data-expanded="true"] .editor-section-card {
+    break-inside: avoid;
+    margin-bottom: 14px;
+  }
+
+  .editor-create-layout[data-expanded="true"] .editor-section-card:only-child {
+    column-span: all;
+  }
+
+  .editor-create-layout[data-expanded="true"] .editor-section-card:only-child .editor-section-content {
+    columns: 2;
+    column-gap: 16px;
+  }
+
+  .editor-lyric-row {
+    break-inside: avoid;
+  }
+}
+
+.composition-row[data-insert="before"] {
+  box-shadow: 0 -3px var(--sage);
+}
+
+.composition-row[data-insert="after"] {
+  box-shadow: 0 3px var(--sage);
+}
+
+.composition-row .composition-chip {
+  cursor: grab;
+}
+
+.editor-create .editor-tour-target {
+  position: relative;
+  z-index: 20;
+  outline: 3px solid var(--sage);
+  outline-offset: 4px;
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 45%);
 }

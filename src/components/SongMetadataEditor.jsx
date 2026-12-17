@@ -1,3 +1,4 @@
+import { X } from 'lucide-react'
 import { CalendarDate } from '@internationalized/date'
 import { Button, DatePicker, HeroUIProvider, Input, Table, TableBody, TableCell, TableColumn, TableHeader, TableRow, Textarea } from '@heroui/react'
 import { useRef, useState } from 'react'
@@ -66,14 +67,14 @@ export default function SongMetadataEditor({ renderMetadata, songId, session, fi
     setValues(next); onChange?.(next)
   }
   const yearField = (
-    <>
+    <div className={renderMetadata ? "editor-year-field" : undefined}>
       <HeroUIProvider locale="ru-RU">
         <DatePicker
           size="sm"
           label="Год выпуска"
           labelPlacement="outside"
           variant="bordered"
-          description="Сохраняется только год. Для записанного года календарь показывает 1 января."
+          description={renderMetadata ? undefined : "Сохраняется только год. Для записанного года календарь показывает 1 января."}
           value={releaseDate}
           isDisabled={fieldsDisabled}
           showMonthAndYearPickers
@@ -83,11 +84,11 @@ export default function SongMetadataEditor({ renderMetadata, songId, session, fi
           }}
         />
       </HeroUIProvider>
-      {releaseDate && <Button className="self-start" size="sm" type="button" variant="light" isDisabled={fieldsDisabled} onPress={() => {
+      {releaseDate && <Button isIconOnly={Boolean(renderMetadata)} aria-label="Очистить год выпуска" size="sm" type="button" variant="light" isDisabled={fieldsDisabled} onPress={() => {
         setPickedReleaseDate(null)
         update('releaseYear', '')
-      }}>Очистить год выпуска</Button>}
-    </>
+      }}>{renderMetadata ? <X size={15} /> : 'Очистить год выпуска'}</Button>}
+    </div>
   )
   const metadataFieldsView = (
     <fieldset aria-label="Метаданные" disabled={fieldsDisabled}>

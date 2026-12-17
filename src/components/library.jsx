@@ -71,16 +71,17 @@ function SongPlayButton({ song }) {
   }}</CatalogPlaybackConsumer>
 }
 
-export function SongCard({ song }) {
+export function SongCard({ song, preview = false }) {
+  const Wrapper = preview ? 'div' : Link
   return <div className="catalog-tile">
-    <Link className="song-card" href={`/song/${song.publicId ?? song.id}`}>
+    <Wrapper className="song-card" href={preview ? undefined : `/song/${song.publicId ?? song.id}`}>
       <div className="cover-wrap" aria-hidden="true">
         {song.coverUrl && <img src={song.coverUrl} alt="" loading="lazy" />}
       </div>
       <b>{song.title}</b>
       <small>{song.artistName ?? "Исполнитель не указан"}</small>
-    </Link>
-    <SongPlayButton song={song} />
+    </Wrapper>
+    {!preview && <SongPlayButton song={song} />}
   </div>
 }
 
