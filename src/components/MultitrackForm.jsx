@@ -5,7 +5,7 @@ import MultitrackGrid, { TrackMetadata } from './MultitrackGrid.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Input, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Progress, Tab, Tabs } from '@heroui/react'
 import { Maximize, Minimize } from 'lucide-react'
-import { demoMode, fileSize, validateTracks } from '../api/multitracks.js'
+import { fileSize, validateTracks } from '../api/multitracks.js'
 
 export default function MultitrackForm({ song, item, api, onClose, onSaved }) {
   const [name, setName] = useState(item?.name ?? '')
@@ -26,6 +26,7 @@ export default function MultitrackForm({ song, item, api, onClose, onSaved }) {
     return { level: saved?.level ?? 100, color: saved?.color }
   })
   const arrangement = useRef(null)
+  const [sections, setSections] = useState(item?.sections ?? [])
   const [division, setDivision] = useState(16)
   const [expanded, setExpanded] = useState(false)
 
@@ -134,6 +135,8 @@ export default function MultitrackForm({ song, item, api, onClose, onSaved }) {
     const message = validateTracks(tracks)
     if (message) return setError(message)
     if (tracks.some(t => !t.name.trim())) return setError('Укажите названия всех дорожек.')
+    if (sections.some(s => !s.name.trim())) return setError('Укажите названия частей мультитрека.')
+    if (sections.some(s => s.endSeconds > duration)) return setError('Части выходят за конец мультитрека. Измените их границы или удалите их.')
     setBusy(true)
     setError('')
     setProgress(null)
@@ -144,11 +147,26 @@ export default function MultitrackForm({ song, item, api, onClose, onSaved }) {
       const savedGroups = Object.fromEntries([...ids].map(id => [id, {
         name: groups[id]?.name?.trim(), level: groups[id]?.level ?? 100,
       }]))
-      await api.save({ id: item?.id, name: name.trim(), musicalKey: key.trim(), bpm: +bpm, tracks: savedTracks, groups: savedGroups }, setProgress)
+      const oldClick = item?.tracks.find(t => t.autoClick)
+      if (!api.local && oldClick && oldClick.size === generated.size && item.bpm === +bpm) {
+        const previous = new Uint8Array(await oldClick.file.arrayBuffer())
+        const current = new Uint8Array(await generated.file.arrayBuffer())
+        if (previous.every((byte, i) => byte === current[i])) savedTracks[0].file = oldClick.file
+      }
+      await api.save({ id: item?.id, revision: item?.revision, name: name.trim(), musicalKey: key.trim(), bpm: +bpm, tracks: savedTracks, groups: savedGroups,
+        sections: sections.map(s => ({ ...s, name: s.name.trim() })),
+      }, setProgress)
       onSaved(item ? 'Изменения сохранены' : 'Мультитрек добавлен')
     } catch (cause) {
-      setError(cause?.message === 'upload' ? 'Не удалось загрузить файлы.' : demoMode
-        ? 'Не удалось сохранить файлы. Проверьте свободное место в браузере.' : 'Не удалось сохранить мультитрек.')
+      const messages = {
+        conflict: 'Аранжировка уже изменена. Обновите страницу и откройте её заново.',
+        session: 'Проверьте вход в аккаунт и права доступа.',
+        format: 'Содержимое файла не соответствует формату WAV, FLAC или MP3.',
+        invalid: 'Проверьте параметры аранжировки и файлы дорожек.',
+        unavailable: 'Медиахранилище временно недоступно. Повторите попытку позже.',
+      }
+      setError(api.local ? 'Не удалось сохранить файлы. Проверьте свободное место в браузере.'
+        : messages[cause?.message] ?? 'Не удалось сохранить мультитрек. Повторите попытку.')
       setBusy(false)
     }
   }
@@ -187,7 +205,7 @@ export default function MultitrackForm({ song, item, api, onClose, onSaved }) {
           onReady={seconds => edit(i + 1, { seconds })}
           onError={() => setError('Не удалось прочитать ' + t.file.name)} />)}
         {tracks.length > 0 && measured && (validTempo
-          ? <MultitrackGrid division={division} expanded={expanded} key={tracks.length} tracks={mixed} bpm={+bpm} meter={song.timeSignature} edit={edit} busy={busy} />
+          ? <MultitrackGrid sections={sections} setSections={setSections} division={division} expanded={expanded} key={tracks.length} tracks={mixed} bpm={+bpm} meter={song.timeSignature} edit={edit} busy={busy} />
           : <small>Для отображения сетки укажите BPM.</small>)}
       </div>
       <MultitrackMixer tracks={channels} groups={groups} busy={busy} edit={edit} choose={choose} add={add} move={move}
@@ -200,7 +218,7 @@ export default function MultitrackForm({ song, item, api, onClose, onSaved }) {
     </form>
   )
   const actions = <>
-    {demoMode && <small>Деморежим · Сохранение только в этом браузере</small>}
+    {api.local && <small>Деморежим · Сохранение только в этом браузере</small>}
     {busy && <Progress aria-label="Сохранение" isIndeterminate={progress == null} value={progress ?? 0} />}
     {error && <p role="alert">{error}</p>}
     <Button variant="light" isDisabled={busy} onPress={onClose}>Отмена</Button>

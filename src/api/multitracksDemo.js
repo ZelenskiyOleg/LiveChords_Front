@@ -61,13 +61,45 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, value) => {
   return value
 })
 
-export async function archive(tracks) {
+export async function archive(item, song = {}) {
+  const files = item.tracks.map(({ file }, index) => ({
+    file,
+    path: String(index + 1).padStart(2, '0') + '-' + file.name.replace(/[/\\:]/g, '_'),
+  }))
+  const manifest = {
+    schemaVersion: 1,
+    songId: song.id ?? null,
+    name: item.name,
+    bpm: item.bpm ?? null,
+    musicalKey: item.musicalKey ?? null,
+    timeSignature: item.timeSignature ?? song.timeSignature ?? null,
+    groups: item.groups ?? {},
+    // Границы отсчитываются от начала общей шкалы аранжировки.
+    sections: (item.sections ?? []).map(({ id, name, startSeconds, endSeconds }) => ({
+      id, name, startSeconds, endSeconds,
+    })),
+    tracks: item.tracks.map((track, index) => ({
+      uid: track.uid ?? 'track-' + index,
+      name: track.name ?? track.file.name,
+      path: files[index].path,
+      filename: track.file.name,
+      size: track.file.size,
+      seconds: track.seconds ?? null,
+      offsetSeconds: track.offsetSeconds ?? 0,
+      group: track.group ?? null,
+      color: track.color ?? null,
+      level: track.level ?? 100,
+      gain: track.gain ?? 1,
+      autoClick: track.autoClick ?? false,
+    })),
+  }
+  files.push({ path: 'arrangement.json', file: new Blob([JSON.stringify(manifest, null, 2)]) })
   const parts = []
   const directory = []
   let offset = 0
   let size = 0
-  for (const [index, { file }] of tracks.entries()) {
-    const name = new TextEncoder().encode(String(index + 1).padStart(2, '0') + '-' + file.name.replace(/[/\\:]/g, '_'))
+  for (const { file, path } of files) {
+    const name = new TextEncoder().encode(path)
     let crc = -1
     for (let start = 0; start < file.size; start += 2 ** 22) {
       const chunk = await file.slice(start, start + 2 ** 22).arrayBuffer()
@@ -108,8 +140,8 @@ export async function archive(tracks) {
     zip64.setUint32(0, 0x06064b50, true)
     zip64.setUint32(4, 44, true)
     zip64.setUint32(12, 0x002d002d, true)
-    zip64.setUint32(24, tracks.length, true)
-    zip64.setUint32(32, tracks.length, true)
+    zip64.setUint32(24, files.length, true)
+    zip64.setUint32(32, files.length, true)
     zip64.setUint32(40, size, true)
     zip64.setBigUint64(48, BigInt(offset), true)
     zip64.setUint32(56, 0x07064b50, true)
@@ -119,8 +151,8 @@ export async function archive(tracks) {
   }
   const end = new DataView(new ArrayBuffer(22))
   end.setUint32(0, 0x06054b50, true)
-  end.setUint16(8, tracks.length, true)
-  end.setUint16(10, tracks.length, true)
+  end.setUint16(8, files.length, true)
+  end.setUint16(10, files.length, true)
   end.setUint32(12, size, true)
   end.setUint32(16, Math.min(offset, 0xffffffff), true)
   return new Blob([...parts, ...directory, end], { type: 'application/zip' })
@@ -150,12 +182,14 @@ export function demoAdapter(song, session) {
     })
   }
   return {
+    local: true,
     list: () => access(),
+    load: async item => item,
     save: item => access(items => item.id
       ? items.map(old => old.id === item.id ? item : old)
       : [...items, { ...item, id: crypto.randomUUID() }]),
-    remove: id => access(items => items.filter(item => item.id !== id)),
+    remove: ({ id }) => access(items => items.filter(item => item.id !== id)),
     preview: (item, index) => item.tracks[index].file,
-    download: item => archive(item.tracks),
+    download: item => archive(item, song),
   }
 }

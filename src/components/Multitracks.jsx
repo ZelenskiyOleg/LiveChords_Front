@@ -2,14 +2,14 @@ import { useSearchParams } from 'react-router-dom'
 import { useEffect, useMemo, useState } from 'react'
 import { Button, Checkbox, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Slider, Spinner } from '@heroui/react'
 import { AudioLines, ChevronRight, Drum, Guitar, Headphones, Mic, Music, Piano, Volume2, Download, MoreHorizontal, Pause, Play, Plus } from 'lucide-react'
-import { demoMode, fileSize, multitracks } from '../api/multitracks.js'
+import { fileSize, multitracks } from '../api/multitracks.js'
 import { time, useMultitrackPlayback } from './useMultitrackPlayback.js'
 import { mixPeaks, useTrackPeaks } from './waveformPeaks.js'
 import AudioScrubber from './AudioScrubber.jsx'
 import MultitrackForm from './MultitrackForm.jsx'
 
 
-const format = track => track.format ?? (track.file?.name ?? track.name).split('.').pop().toUpperCase()
+const format = track => track.format ?? (track.file?.name ?? track.filename ?? track.name).split('.').pop().toUpperCase()
 const plural = (n, words) => words[new Intl.PluralRules('ru').select(n)] ?? words.many
 const lanes = { one: 'дорожка', few: 'дорожки', many: 'дорожек' }
 
@@ -21,13 +21,39 @@ function instrumentIcon(name) {
   return Music
 }
 
+function LoadTracks({ api, item, indices, onCancel, children }) {
+  const [data, setData] = useState(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    api.load(item, indices, controller.signal).then(
+      value => { if (!controller.signal.aborted) setData(value) },
+      () => { if (!controller.signal.aborted) setData(false) },
+    )
+    return () => controller.abort()
+  }, [api, item, indices])
+
+  if (data) return children(data)
+  const status = data === null ? <Spinner label="Загрузка дорожек" />
+    : <p role="alert">Не удалось загрузить дорожки. Проверьте подключение и повторите попытку.</p>
+  if (!onCancel) return status
+  return <Modal isOpen onClose={onCancel}>
+    <ModalContent>
+      <ModalHeader>Редактировать мультитрек</ModalHeader>
+      <ModalBody>{status}</ModalBody>
+      <ModalFooter><Button variant="light" onPress={onCancel}>{data === null ? 'Отмена' : 'Закрыть'}</Button></ModalFooter>
+    </ModalContent>
+  </Modal>
+}
+
 function TrackPicker({ item, api, onDuration }) {
   const [checked, setChecked] = useState([])
   const [loaded, setLoaded] = useState(null)
 
   if (loaded) return <>
     <Button size="sm" variant="flat" className="mt-change" onPress={() => setLoaded(null)}>Изменить выбор</Button>
-    <Timeline item={item} api={api} onDuration={onDuration} indices={loaded} />
+    <LoadTracks api={api} item={item} indices={loaded}>
+      {data => <Timeline item={data} api={api} onDuration={onDuration} indices={loaded} />}
+    </LoadTracks>
   </>
 
   return <div className="mt-stack">
@@ -54,7 +80,7 @@ export function Timeline({ item, api, onDuration, indices }) {
   function flip(set, index) {
     set(old => old.includes(index) ? old.filter(i => i !== index) : [...old, index])
   }
-  const [sources, setSources] = useState([])
+  const [audioReady, setAudioReady] = useState(false)
   const [duration, setDuration] = useState(item.durationSeconds || 0)
   const tracks = useMemo(() => indices ? indices.map(i => item.tracks[i]) : item.tracks, [indices, item])
   const waveforms = useTrackPeaks(tracks)
@@ -81,16 +107,16 @@ export function Timeline({ item, api, onDuration, indices }) {
     const length = Math.max(...list.map(end))
     setDuration(length)
     if (!indices || indices.length === item.tracks.length) onDuration(length)
-    setSources(list.map(audio => audio.src))
+    setAudioReady(true)
   }
 
   const divisions = Math.min(6, Math.max(1, Math.floor(duration)))
   return <div ref={root} className="mt-timeline">
-    {(demoMode ? tracks : [item]).map((_, i) => <audio hidden key={i} preload="auto"
+    {tracks.map((_, i) => <audio hidden key={i} preload="auto"
       muted={muted.includes(i) || (solo.length > 0 && !solo.includes(i))}
       onError={() => setError(true)} onLoadedMetadata={ready}
-      data-gain={demoMode ? tracks[i].gain : undefined}
-      data-offset={demoMode ? tracks[i].offsetSeconds ?? 0 : 0}
+      data-gain={tracks[i].gain}
+      data-offset={tracks[i].offsetSeconds ?? 0}
       onPause={onPause} />)}
     <div className="mt-scale">
       {Array.from({ length: divisions + 1 }, (_, i) => <span key={i}>{time(duration * i / divisions)}</span>)}
@@ -102,10 +128,8 @@ export function Timeline({ item, api, onDuration, indices }) {
         const Icon = active && playing ? Pause : Play
         const start = row.offsetSeconds ?? 0
         const length = row.seconds ?? duration
-        const available = demoMode || i === 0
-        const src = !demoMode && !i ? sources[0] : null
         return <div key={i} className="mt-lane" data-active={active}>
-          <Button isIconOnly radius="full" isDisabled={!available || !duration || sources.length === 0} aria-label={(active && playing ? 'Пауза ' : 'Воспроизвести ') + row.name}
+          <Button isIconOnly radius="full" isDisabled={!duration || !audioReady} aria-label={(active && playing ? 'Пауза ' : 'Воспроизвести ') + row.name}
             onPress={() => toggle(index)}><Icon size={16} fill="currentColor" /></Button>
           <div><strong>{row.name}</strong><small>{i ? [format(row), fileSize(row.size)].filter(Boolean).join(' · ')
             : tracks.length + ' ' + plural(tracks.length, lanes)}</small>
@@ -119,7 +143,7 @@ export function Timeline({ item, api, onDuration, indices }) {
           <div className="min-w-0 max-[681px]:col-span-full" style={duration && row.seconds ? {
             marginLeft: start / duration * 100 + '%', width: length / duration * 100 + '%',
           } : undefined}>
-            <AudioScrubber src={src} previewPeaks={i ? waveforms[index]?.peaks : mix} duration={length}
+            <AudioScrubber previewPeaks={i ? waveforms[index]?.peaks : mix} duration={length}
               currentTime={position - start} onSeek={value => seek(value + start)} />
           </div>
         </div>
@@ -161,7 +185,6 @@ function Browser({ items, api, onAction }) {
 function Arrangement({ item, api, onAction, onDuration }) {
   const [downloading, setDownloading] = useState(false)
   const [error, setError] = useState('')
-  const Player = demoMode ? TrackPicker : Timeline
   const { name } = item
   async function download() {
     setDownloading(true)
@@ -190,7 +213,7 @@ function Arrangement({ item, api, onAction, onDuration }) {
         </DropdownMenu>
       </Dropdown>
     </div>
-    <Player item={item} api={api} onDuration={onDuration} />
+    <TrackPicker item={item} api={api} onDuration={onDuration} />
     {error && <p role="alert">{error}</p>}
   </article>
 }
@@ -226,7 +249,7 @@ export function MultitrackWorkspace({ song, api }) {
   function saved(text) {
     if (creating) showCreatePage(false)
     setDialog(null)
-    setMessage(text + (demoMode ? ' локально.' : '.'))
+    setMessage(text + (api.local ? ' локально.' : '.'))
     setItems(null)
     setRevision(n => n + 1)
   }
@@ -241,10 +264,11 @@ export function MultitrackWorkspace({ song, api }) {
     setDeleting(true)
     setDeleteError(false)
     try {
-      await api.remove(dialog.item.id)
+      await api.remove(dialog.item)
       saved('Мультитрек удалён')
-    } catch { setDeleteError(true) }
-    finally { setDeleting(false) }
+    } catch (cause) {
+      setDeleteError(cause.message === 'conflict' ? 'Аранжировка изменена. Обновите страницу.' : 'Не удалось удалить мультитрек.')
+    } finally { setDeleting(false) }
   }
 
   if (creating) return <MultitrackForm song={song} api={api} onSaved={saved} onClose={() => showCreatePage(false)} />
@@ -257,25 +281,27 @@ export function MultitrackWorkspace({ song, api }) {
     {message && <p role="status">{message}</p>}
     {items === null && <Spinner label="Загрузка мультитреков" />}
     {items === false && <div role="alert">
-      <p>{demoMode ? 'Локальное хранилище недоступно.' : 'Сервис LiveTracks недоступен.'}</p>
+      <p>{api.local ? 'Локальное хранилище недоступно.' : 'Сервис LiveTracks недоступен.'}</p>
       <Button variant="flat" onPress={() => { setItems(null); setRevision(n => n + 1) }}>Повторить</Button>
     </div>}
     {items && !items.length && <p className="mt-card">Добавьте первый мультитрек для этой песни.</p>}
     {items?.length > 0 && <Browser items={items} api={api} onAction={open} />}
-    {demoMode && <small>Деморежим · Все изменения и файлы хранятся только в этом браузере.</small>}
+    {api.local && <small>Деморежим · Все изменения и файлы хранятся только в этом браузере.</small>}
     {dialog?.action === 'delete' ? <Modal isOpen onClose={() => setDialog(null)} isDismissable={!deleting} hideCloseButton={deleting} isKeyboardDismissDisabled={deleting}>
       <ModalContent>
         <ModalHeader>Удалить мультитрек?</ModalHeader>
         <ModalBody className="mt-stack">
           <p>Аранжировка „{dialog.item.name}“ и все входящие в неё дорожки будут удалены без возможности восстановления.</p>
-          {demoMode && <small>Удаление только в этом браузере.</small>}
-          {deleteError && <p role="alert">Не удалось удалить мультитрек.</p>}
+          {api.local && <small>Удаление только в этом браузере.</small>}
+          {deleteError && <p role="alert">{deleteError}</p>}
         </ModalBody>
         <ModalFooter>
           <Button variant="light" isDisabled={deleting} onPress={() => setDialog(null)}>Отмена</Button>
           <Button color="danger" isLoading={deleting} onPress={remove}>Удалить</Button>
         </ModalFooter>
       </ModalContent>
-    </Modal> : dialog && <MultitrackForm song={song} item={dialog.item} api={api} onSaved={saved} onClose={() => setDialog(null)} />}
+    </Modal> : dialog && <LoadTracks api={api} item={dialog.item} key={dialog.item.id} onCancel={() => setDialog(null)}>
+      {data => <MultitrackForm song={song} item={data} api={api} onSaved={saved} onClose={() => setDialog(null)} />}
+    </LoadTracks>}
   </section>
 }

@@ -1,6 +1,6 @@
 import { Pause, Play, SkipBack, Square } from 'lucide-react'
 import { time, useMultitrackPlayback } from './useMultitrackPlayback.js'
-import { Button, Slider } from '@heroui/react'
+import { Button, Input, Slider } from '@heroui/react'
 import { memo, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Timeline } from './audio-ui/timeline'
 import { Waveform } from './audio-ui/waveform/react'
@@ -47,7 +47,7 @@ const ClipWaveform = memo(function ClipWaveform({ waveform, width, left, visible
   return <div aria-hidden="true" className="pointer-events-none relative h-9">{tiles}</div>
 })
 
-export default function MultitrackGrid({ division, expanded, tracks, bpm, meter, edit, busy }) {
+export default function MultitrackGrid({ sections, setSections, division, expanded, tracks, bpm, meter, edit, busy }) {
   const [, count, unit] = /^\s*([1-9]\d?)\s*\/\s*(1|2|4|8|16|32)\s*$/.exec(meter) ?? ['', '4', '4']
   const beat = 4 / Number(unit)
   const bar = beat * Number(count)
@@ -103,15 +103,53 @@ export default function MultitrackGrid({ division, expanded, tracks, bpm, meter,
     return () => window.removeEventListener('keydown', keydown, true)
   }, [])
   const [moving, setMoving] = useState(null)
-  const bars = Math.max(16, Math.ceil(end / bar) + 8)
+  const [selectedId, select] = useState(null)
+  const selected = sections.find(s => s.id === selectedId)
+  const bars = Math.max(16, Math.ceil(Math.max(end, (sections.at(-1)?.endSeconds ?? 0) * rate) / bar) + 8)
   const labelStep = Math.max(1, Math.ceil(40 / (pixels * bar)))
   const step = 4 / division
+  const cursor = Math.round(position * rate / step) * step / rate
+  const occupied = sections.some(s => cursor >= s.startSeconds && cursor < s.endSeconds)
+  function addSection() {
+    const next = sections.find(s => s.startSeconds > cursor)
+    const section = {
+      id: crypto.randomUUID(), name: 'Часть ' + (sections.length + 1),
+      startSeconds: cursor, endSeconds: Math.min(cursor + 4 * bar / rate, next?.startSeconds ?? duration, duration),
+    }
+    setSections([...sections, section].sort((a, b) => a.startSeconds - b.startSeconds))
+    select(section.id)
+  }
+  function updateSection(id, fields) {
+    setSections(old => old.map(s => s.id === id ? { ...s, ...fields } : s))
+  }
+  function changeRegion([from, to], { region }) {
+    const index = sections.findIndex(s => s.id === region)
+    if (index < 0) return
+    const min = sections[index - 1]?.endSeconds ?? 0
+    const max = Math.min(duration, sections[index + 1]?.startSeconds ?? duration)
+    const startSeconds = Math.max(min, from / rate)
+    const endSeconds = Math.min(max, to / rate)
+    if (startSeconds >= endSeconds || from / rate < min - 1e-6 || to / rate > max + 1e-6) return
+    select(region)
+    updateSection(region, { startSeconds, endSeconds })
+  }
   const backgroundImage = [bar, step].filter(value => value * pixels >= 2).map((step, i) =>
     `repeating-linear-gradient(90deg,${i ? '#80808030' : '#80808070'} 0 1px,transparent 1px ${pixels * step}px)`
   ).join(',')
 
   return <>
-    <Timeline.Root duration={bars * bar} tempo={bpm} signature={{ beatsPerBar: +count, beatUnit: +unit }}
+    <div className="flex flex-wrap items-center gap-2">
+      <Button type="button" size="sm" variant="flat" isDisabled={busy || occupied || cursor >= duration}
+        onPress={addSection}>Добавить часть у курсора</Button>
+      {selected ? <>
+        <Input size="sm" className="max-w-52" aria-label="Название части" value={selected.name}
+          isDisabled={busy} onValueChange={name => updateSection(selected.id, { name })} />
+        <span className="text-sm tabular-nums">{time(selected.startSeconds)} – {time(selected.endSeconds)}</span>
+        <Button type="button" size="sm" color="danger" variant="light" isDisabled={busy}
+          onPress={() => setSections(sections.filter(s => s.id !== selectedId))}>Удалить часть</Button>
+      </> : <small>Установите курсор на начало куплета, припева или другой части.</small>}
+    </div>
+    <Timeline.Root onRegionChange={changeRegion} duration={bars * bar} tempo={bpm} signature={{ beatsPerBar: +count, beatUnit: +unit }}
       onRangeChange={([from, to]) => {
         const start = Math.floor(from * pixels / 512) * 512
         const end = Math.ceil(to * pixels / 512) * 512
@@ -133,6 +171,20 @@ export default function MultitrackGrid({ division, expanded, tracks, bpm, meter,
         <Timeline.Lane className="sticky top-0 flex h-6 text-xs" style={{ backgroundImage }}>
           {Array.from({ length: Math.min(2000, Math.ceil(bars / labelStep)) }, (_, i) =>
             <span key={i} className="shrink-0 pl-1" style={{ width: pixels * bar * labelStep }}>{i * labelStep + 1}</span>)}
+        </Timeline.Lane>
+        <Timeline.Lane seekable className="h-8 border-b border-default-200" style={{ backgroundImage }}>
+          {sections.map(s => <Timeline.Region key={s.id} region={s.id} aria-label={'Часть ' + s.name}
+            value={[s.startSeconds * rate, s.endSeconds * rate]} minLength={Math.min(step, (s.endSeconds - s.startSeconds) * rate)}
+            onPointerDownCapture={() => select(s.id)} onFocus={() => select(s.id)}
+            className={'h-8 cursor-grab select-none overflow-hidden rounded border px-3 py-1 text-sm ' +
+              (s.id === selectedId ? 'border-primary bg-primary-100' : 'border-default-300 bg-default-100')}>
+            <span className="sticky left-0 block w-fit max-w-full truncate">{s.name}</span>
+            {['start', 'end'].map(edge => <Timeline.RegionHandle key={edge} region={s.id} edge={edge}
+              aria-label={(edge === 'start' ? 'Начало части ' : 'Конец части ') + s.name}
+              className={'absolute inset-y-0 w-2 cursor-ew-resize bg-primary/30 focus-within:bg-primary ' +
+                (edge === 'start' ? 'left-0' : 'right-0')} />)}
+          </Timeline.Region>)}
+          <Timeline.Playhead className="pointer-events-none inset-y-0 z-10 w-px bg-danger" />
         </Timeline.Lane>
         {tracks.map((t, i) => {
           const clip = String(i)
