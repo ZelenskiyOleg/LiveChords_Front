@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react'
 import usePublic from '../api/usePublic.js'
-import { catalogPath, getPublic } from '../api/public.js'
+import { getPublic } from '../api/public.js'
 import ApiState from '../components/ApiState.jsx'
 import AlbumPicker from '../components/AlbumPicker.jsx'
 import AlbumForm from '../components/AlbumForm.jsx'
@@ -319,9 +319,7 @@ export default function Editor() {
   const coverInput = useRef(null)
   const audioInput = useRef(null)
   const importInput = useRef(null)
-  const artistState = usePublic(catalogPath('artists', { limit: 100 }))
   const languageState = usePublic('/api/languages')
-  const artists = artistState.data?.items ?? []
   const languages = languageState.data ?? []
   const versionMode = mode === 'cover' || mode === 'translation'
   const coverOriginalState = usePublic(versionMode && editor.coverOriginal?.id ? `/api/songs/${encodeURIComponent(editor.coverOriginal.id)}` : null)
@@ -943,7 +941,7 @@ export default function Editor() {
 
   const videoFields = editor.videoUrls.length ? editor.videoUrls : ['']
   const selectedSection = editor.sections.find((section) => section.id === selectedSequence?.sectionId)
-  const artistName = artists.find((artist) => artist.id === editor.artistId)?.name
+  const artistName = editor.artistId ? editor.selectedArtistName || editor.artistName : ''
 
   if (authLoading || !session || !session.canPrepare || !session.adminActive) {
     return <main className="page-container editor-page song-editor-page">
@@ -963,14 +961,17 @@ export default function Editor() {
     </label>
   )
   const artistField = (
-    <label>
-      Исполнитель
-      <Select size="sm" aria-label="Исполнитель" selectedKeys={[editor.artistId]} onChange={(event) => commit((value) => ({ ...value, artistId: event.target.value }))}>
-        <SelectItem key="">{editor.artistName && !editor.artistId ? `${editor.artistName} — из архива, проверьте перед сохранением` : 'Выберите исполнителя'}</SelectItem>
-        {editor.artistId && editor.artistName && !artists.some(artist => artist.id === editor.artistId) && <SelectItem key={editor.artistId}>{editor.artistName}</SelectItem>}
-        {artists.map((artist) => <SelectItem key={artist.id}>{artist.name}</SelectItem>)}
-      </Select>
-    </label>
+    <AlbumPicker key={'artist-' + (loadKey ?? 'new')} artist
+      selected={editor.artistId ? { id: editor.artistId, name: artistName ?? '' } : null}
+      disabled={draftSaving || Boolean(editor.coverPending)}
+      onSelect={artist => commit(value => {
+        const artistId = artist?.id ?? ''
+        if (value.artistId === artistId) return value
+        return {
+          ...value, artistId, selectedArtistName: artist?.name,
+          artistName: importId ? value.artistName : artist?.name ?? '',
+        }
+      })} />
   )
   const albumFields = (
     <>
@@ -1422,7 +1423,6 @@ export default function Editor() {
             <section className="music-settings" aria-label="Музыкальные параметры">
               {artistField}
               {!versionMode && <>{keyField}{rhythmFields}</>}
-              <ApiState state={artistState} empty={false} />
             </section>
             {lyrics}
           </div>
@@ -1463,7 +1463,6 @@ export default function Editor() {
                 <Input size="sm" variant="bordered" aria-label="Имя исполнителя из архива" value={editor.artistName ?? ''} maxLength={200} onChange={event => commit(value => ({ ...value, artistName: event.target.value }))} placeholder="Можно выбрать исполнителя в списке выше" />
               </label>}
               {albumFields}
-              <ApiState state={artistState} empty={false} />
             </section>
 
           {!versionMode && <section className="music-settings" aria-labelledby="music-settings-title">
