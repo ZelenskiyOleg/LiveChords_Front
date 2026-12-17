@@ -6,7 +6,7 @@ import { Timeline } from './audio-ui/timeline'
 import { Waveform } from './audio-ui/waveform/react'
 import { useTrackPeaks } from './waveformPeaks.js'
 
-function PreviewAudio({ track, onReady, onPause, onError }) {
+function PreviewAudio({ track, onReady, onError }) {
   const ref = useRef(null)
   useEffect(() => {
     const audio = ref.current
@@ -21,7 +21,7 @@ function PreviewAudio({ track, onReady, onPause, onError }) {
     ref.current.volume = 0.82 * track.gain
   }, [track.gain])
   return <audio ref={ref} muted={track.muted} data-gain={track.gain} hidden preload="metadata" data-offset={track.offsetSeconds ?? 0}
-    onLoadedMetadata={onReady} onPause={onPause} onError={onError} />
+    onLoadedMetadata={onReady} onError={onError} />
 }
 
 // Рисуем видимую часть клипа и по одному соседнему участку для прокрутки.
@@ -82,7 +82,7 @@ export default function MultitrackGrid({ sections, setSections, division, expand
   const pixels = beatWidth * scale / 100 / beat
   const duration = Math.max(...tracks.map(t => (t.offsetSeconds ?? 0) + t.seconds))
   const end = duration * rate
-  const { root, position, clock, playing, seek, stop, toggle, error, setError, onPause } = useMultitrackPlayback(duration)
+  const { root, position, clock, playing, seek, stop, toggle, error, setError } = useMultitrackPlayback(duration)
   const playhead = useMemo(() => ({
     getSnapshot: () => clock.getSnapshot() * rate,
     subscribe: clock.subscribe,
@@ -209,7 +209,7 @@ export default function MultitrackGrid({ sections, setSections, division, expand
       </Timeline.Viewport>
     </Timeline.Root>
     <div ref={root} className="flex flex-wrap items-center gap-3">
-      {tracks.map((track, i) => <PreviewAudio key={i} track={track} onPause={onPause}
+      {tracks.map((track, i) => <PreviewAudio key={i} track={track}
         onReady={() => setLoaded(old => {
           const next = [...old]
           next[i] = track.file

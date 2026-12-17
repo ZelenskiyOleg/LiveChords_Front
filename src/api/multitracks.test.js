@@ -170,3 +170,14 @@ test('Нет готовой копии или нет поддержки Opus —
   assert.equal(await (await api.load(item)).tracks[0].file.text(), 'abc')
   assert.equal(previews, 1)
 })
+
+test('Автоклик и дорожки стартуют по одним часам с учётом перемотки и сдвигов', async () => {
+  const { scheduleTracks } = await import('../components/audioPlayback.js')
+  let now = 5
+  const starts = []
+  const tracks = [0, 0, 0.25, 121].map(startAt => ({
+    startAt, source: { start: (...args) => starts.push(args) },
+  }))
+  const epoch = scheduleTracks({ get currentTime() { return now++ } }, tracks, 120)
+  assert.deepEqual(starts, [[epoch, 120], [epoch, 120], [epoch, 119.75], [epoch + 1, 0]])
+})

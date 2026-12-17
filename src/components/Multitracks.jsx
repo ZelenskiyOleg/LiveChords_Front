@@ -131,7 +131,7 @@ export function Timeline({ item, api, onDuration, indices, headings }) {
   const waveforms = useTrackPeaks(tracks)
   const mix = useMemo(() => mixPeaks(tracks, waveforms, duration), [tracks, waveforms, duration])
   const rows = [{ name: 'Весь микс' }, ...tracks]
-  const { root, selected, playing, position, volume, setVolume, error, setError, players, end, seek, toggle, onPause } = useMultitrackPlayback(duration)
+  const { root, selected, playing, position, volume, setVolume, error, setError, players, end, seek, toggle } = useMultitrackPlayback(duration)
 
   useEffect(() => {
     const elements = Array.from(root.current.querySelectorAll('audio'))
@@ -161,8 +161,7 @@ export function Timeline({ item, api, onDuration, indices, headings }) {
       muted={muted.includes(i) || (solo.length > 0 && !solo.includes(i))}
       onError={() => setError(true)} onLoadedMetadata={ready}
       data-gain={tracks[i].gain}
-      data-offset={tracks[i].offsetSeconds ?? 0}
-      onPause={onPause} />)}
+      data-offset={tracks[i].offsetSeconds ?? 0} />)}
     <div className="mt-scale">
       {Array.from({ length: divisions + 1 }, (_, i) => <span key={i}>{time(duration * i / divisions)}</span>)}
     </div>
