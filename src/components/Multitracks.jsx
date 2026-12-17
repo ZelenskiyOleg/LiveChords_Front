@@ -56,19 +56,43 @@ function TrackPicker({ item, api, onDuration }) {
     </LoadTracks>
   </>
 
+  const required = []
+  const groups = new Map()
+  item.tracks.forEach((track, index) => {
+    if (track.autoClick || ['click', 'guide'].includes(track.group) || /^(click( track)?|guide)$/i.test(track.name.trim())) {
+      required.push(index)
+      return
+    }
+    const group = track.group ?? null
+    if (!groups.has(group)) groups.set(group, [])
+    groups.get(group).push(index)
+  })
+  const selected = [...required, ...checked].sort((a, b) => a - b)
+
   return <div className="mt-stack">
     <strong>Выберите дорожки для загрузки</strong>
-    {item.tracks.map((track, index) => {
-      const Icon = instrumentIcon(track.name)
-      return <Checkbox key={index} isSelected={checked.includes(index)}
-        onValueChange={value => setChecked(old => value ? [...old, index] : old.filter(i => i !== index))}>
-        <span className="flex items-center gap-2">
-          <Icon size={20} className="shrink-0" aria-hidden="true" />
-          {track.name}
-        </span>
-      </Checkbox>
-    })}
-    <Button color="primary" isDisabled={!checked.length} onPress={() => setLoaded([...checked].sort((a, b) => a - b))}>
+    {required.length > 0 && <small>Загрузятся автоматически — {required.map(i => item.tracks[i].name).join(', ')}</small>}
+    {Array.from(groups, ([group, indices]) => (
+      <fieldset key={group ?? ''} className="min-w-0">
+        <legend className="mb-2 text-sm font-medium">
+          {group ? item.groups?.[group]?.name || item.tracks[indices[0]].name : 'Без группы'}
+        </legend>
+        <div className="flex flex-wrap gap-x-6 gap-y-3">
+          {indices.map(index => {
+            const track = item.tracks[index]
+            const Icon = instrumentIcon(track.name)
+            return <Checkbox key={index} isSelected={checked.includes(index)}
+              onValueChange={value => setChecked(old => value ? [...old, index] : old.filter(i => i !== index))}>
+              <span className="flex items-center gap-2">
+                <Icon size={20} className="shrink-0" aria-hidden="true" />
+                {track.name}
+              </span>
+            </Checkbox>
+          })}
+        </div>
+      </fieldset>
+    ))}
+    <Button color="primary" isDisabled={!selected.length} onPress={() => setLoaded(selected)}>
       Загрузить
     </Button>
   </div>

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { multitracks, validateTracks } from './multitracks.js'
+import { multitracks, previewPeaks, validateTracks } from './multitracks.js'
 import { archive } from './multitracksDemo.js'
 
 test('Доступ только после определения сессии суперадминистратора', () => {
@@ -111,4 +111,62 @@ test('Структура ZIP относится к конкретной аран
   assert.equal(data.tracks[0].path, '01-бас.wav')
   assert.equal(data.tracks[0].offsetSeconds, 0.5)
   assert.equal(data.tracks[0].level, 70)
+})
+test('Выбранные дорожки загружаются параллельно с ограничением и сохраняют порядок', async t => {
+  const api = multitracks({ id: 'song' }, { isSuperAdmin: true }, false)
+  const tracks = Array.from({ length: 7 }, (_, id) => ({ id, size: 1, filename: id + '.wav' }))
+  let active = 0
+  let peak = 0
+  t.mock.method(globalThis, 'fetch', async url => {
+    peak = Math.max(peak, ++active)
+    await new Promise(resolve => setImmediate(resolve))
+    active--
+    return new Response(url.split('/').at(-3))
+  })
+  const result = await api.load({ tracks }, [6, 5, 4, 3, 2, 1])
+  assert.equal(peak, 4)
+  assert.equal(result.tracks[0].file, undefined)
+  assert.deepEqual(await Promise.all(result.tracks.slice(1).map(t => t.file.text())), ['1', '2', '3', '4', '5', '6'])
+})
+
+test('Копия используется повторно, сохранение и архив работают с оригиналом', async t => {
+  globalThis.Audio = class { canPlayType() { return 'probably' } }
+  t.after(() => { delete globalThis.Audio })
+  const api = multitracks({ id: 'song' }, { isSuperAdmin: true, csrfToken: 'token' }, false)
+  const item = { id: 'a', revision: 1, tracks: [{ id: 'x', filename: 'test.wav', size: 3 }] }
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    requests.push(url)
+    if (url.endsWith('/preview')) return new Response(new Blob([new Uint8Array([2, 0, 0, 0, 5, 10]), 'OggS', new Uint8Array(24), 'OpusHead']))
+    if (options.method === 'PUT') return Response.json(JSON.parse(options.body))
+    return new Response('abc')
+  })
+  const loaded = await api.load(item, [0])
+  const file = loaded.tracks[0].file
+  assert.equal(file.type, 'audio/ogg')
+  assert.deepEqual([...previewPeaks(file)], [5, 10])
+  assert.equal((await api.load(item)).tracks[0].file, file)
+  assert.equal(requests.length, 1)
+  assert.deepEqual((await api.save(loaded)).tracks, item.tracks)
+  const zip = await api.download(loaded)
+  assert.equal(await zip.slice(30, 44).text(), '01-test.wavabc')
+  assert.ok(requests.at(-1).endsWith('/chunks/0'))
+})
+
+test('Нет готовой копии или нет поддержки Opus — загружается оригинал', async t => {
+  let supported = 'probably'
+  globalThis.Audio = class { canPlayType() { return supported } }
+  t.after(() => { delete globalThis.Audio })
+  const api = multitracks({ id: 'song' }, { isSuperAdmin: true }, false)
+  const item = { tracks: [{ id: 'x', filename: 'test.wav', size: 3 }] }
+  let previews = 0
+  t.mock.method(globalThis, 'fetch', async url => {
+    if (!url.endsWith('/preview')) return new Response('abc')
+    previews++
+    return new Response(null, { status: 204 })
+  })
+  assert.equal(await (await api.load(item)).tracks[0].file.text(), 'abc')
+  supported = ''
+  assert.equal(await (await api.load(item)).tracks[0].file.text(), 'abc')
+  assert.equal(previews, 1)
 })

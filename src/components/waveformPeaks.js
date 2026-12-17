@@ -1,3 +1,4 @@
+import { previewPeaks } from '../api/multitracks.js'
 import { useEffect, useMemo, useState } from 'react'
 
 export function waveformPeaks(buffer, count) {
@@ -29,8 +30,15 @@ export function useTrackPeaks(tracks, resolution = 100) {
       const entry = cache.get(file)
       return entry === null || entry?.resolution >= resolution
     }
-    for (const { file } of tracks) {
+    for (const { file, seconds } of tracks) {
       if (!file || sufficient(file)) continue
+      const samples = previewPeaks(file)
+      if (samples && resolution <= 100) {
+        const max = samples.reduce((a, b) => Math.max(a, b), 1)
+        cache.set(file, { resolution: 100, peaks: Float32Array.from(samples, n => n / max), duration: seconds })
+        queueMicrotask(() => { if (active) refresh(n => n + 1) })
+        continue
+      }
       pending = pending.then(async () => {
         if (!active) return
         if (!sufficient(file)) {

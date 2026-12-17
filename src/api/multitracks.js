@@ -11,6 +11,8 @@ export function validateTracks(tracks, minimum = 1) {
 }
 
 const stored = new WeakMap()
+const previews = new WeakMap()
+export const previewPeaks = file => previews.get(file)?.peaks
 const chunkSize = 8 * 1024 * 1024
 
 function serverAdapter(song, session) {
@@ -39,14 +41,45 @@ function serverAdapter(song, session) {
     return response
   }
 
-  async function load(item, indices, signal) {
+  // Копии живут только вместе с метаданными открытой аранжировки.
+  const cache = new WeakMap()
+  async function loadPreview(track, signal) {
+    if (cache.has(track)) return cache.get(track)
+    try {
+      const response = await request(root + '/tracks/' + encodeURIComponent(track.id) + '/preview', 'GET', undefined, signal)
+      if (response.status === 204) return null
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      const count = new DataView(bytes.buffer).getUint32(0, true)
+      const start = 4 + count
+      if (!count || String.fromCharCode(...bytes.subarray(start, start + 4)) !== 'OggS' ||
+        String.fromCharCode(...bytes.subarray(start + 28, start + 36)) !== 'OpusHead') return null
+      const file = new File([bytes.subarray(start)], track.filename, { type: 'audio/ogg' })
+      stored.set(file, track.id)
+      previews.set(file, { size: track.size, peaks: bytes.slice(4, start) })
+      cache.set(track, file)
+      return file
+    } catch (error) {
+      if (signal.aborted || error.message === 'session') throw error
+      return null
+    }
+  }
+
+  async function load(item, indices, signal, originals = false) {
+    const canPreview = !originals && typeof Audio !== 'undefined' && new Audio().canPlayType('audio/ogg; codecs="opus"')
     const tracks = [...item.tracks]
-    for (const index of indices ?? tracks.keys()) {
+    async function downloadTrack(index) {
       const track = tracks[index]
-      if (track.file) continue
+      if (track.file && (!originals || !previews.has(track.file))) return
+      if (canPreview && !(track.autoClick && !indices)) {
+        const file = await loadPreview(track, downloadSignal)
+        if (file) {
+          tracks[index] = { ...track, file }
+          return
+        }
+      }
       const parts = []
       for (let offset = 0; offset < track.size; offset += chunkSize) {
-        const response = await request(chunkUrl(track.id, offset), 'GET', undefined, signal)
+        const response = await request(chunkUrl(track.id, offset), 'GET', undefined, downloadSignal)
         const part = await response.blob()
         if (part.size !== Math.min(chunkSize, track.size - offset)) throw new Error('incomplete')
         parts.push(part)
@@ -56,6 +89,20 @@ function serverAdapter(song, session) {
       stored.set(file, track.id)
       tracks[index] = { ...track, file }
     }
+    const queue = (indices ?? [...tracks.keys()]).values()
+    const controller = new AbortController()
+    const downloadSignal = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal
+    async function worker() {
+      for (const index of queue) {
+        downloadSignal.throwIfAborted()
+        await downloadTrack(index)
+      }
+    }
+    try {
+      await Promise.all(Array.from({ length: originals ? 1 : Math.min(4, indices?.length ?? tracks.length) }, worker))
+    } finally {
+      controller.abort()
+    }
     return { ...item, tracks }
   }
 
@@ -63,7 +110,7 @@ function serverAdapter(song, session) {
     list: async () => (await request(listUrl)).json(),
     load,
     preview: (item, index) => item.tracks[index].file,
-    download: async item => archive(await load(item), song),
+    download: async item => archive(await load(item, undefined, undefined, true), song),
     remove: item => request(itemUrl(item), 'DELETE'),
     async save({ id, revision, tracks, ...fields }, progress) {
       const total = tracks.reduce((sum, t) => sum + (stored.has(t.file) ? 0 : t.file.size), 0)
@@ -71,7 +118,7 @@ function serverAdapter(song, session) {
       let sent = 0
       for (const { file, ...track } of tracks) {
         const filename = file.name
-        const size = file.size
+        const size = previews.get(file)?.size ?? file.size
         let trackId = stored.get(file)
         if (!trackId) {
           trackId = await (await request(root + '/uploads', 'POST', { filename, size })).json()
