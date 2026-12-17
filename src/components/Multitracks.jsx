@@ -6,7 +6,7 @@ import { fileSize, multitracks } from '../api/multitracks.js'
 import { time, useMultitrackPlayback } from './useMultitrackPlayback.js'
 import { mixPeaks, useTrackPeaks } from './waveformPeaks.js'
 import AudioScrubber from './AudioScrubber.jsx'
-import MultitrackForm from './MultitrackForm.jsx'
+import MultitrackForm, { MultitrackPage } from './MultitrackForm.jsx'
 
 
 const format = track => track.format ?? (track.file?.name ?? track.filename ?? track.name).split('.').pop().toUpperCase()
@@ -30,7 +30,7 @@ function GroupLabel({ name, count }) {
   </span>
 }
 
-function LoadTracks({ api, item, indices, onCancel, children }) {
+function LoadTracks({ api, item, indices, song, onCancel, children }) {
   const [data, setData] = useState(null)
   useEffect(() => {
     const controller = new AbortController()
@@ -45,13 +45,10 @@ function LoadTracks({ api, item, indices, onCancel, children }) {
   const status = data === null ? <Spinner label="Загрузка дорожек" />
     : <p role="alert">Не удалось загрузить дорожки. Проверьте подключение и повторите попытку.</p>
   if (!onCancel) return status
-  return <Modal isOpen onClose={onCancel}>
-    <ModalContent>
-      <ModalHeader>Редактировать мультитрек</ModalHeader>
-      <ModalBody>{status}</ModalBody>
-      <ModalFooter><Button variant="light" onPress={onCancel}>{data === null ? 'Отмена' : 'Закрыть'}</Button></ModalFooter>
-    </ModalContent>
-  </Modal>
+  return <MultitrackPage song={song} title="Редактировать мультитрек"
+    actions={<Button variant="light" onPress={onCancel}>{data === null ? 'Отмена' : 'Закрыть'}</Button>}>
+    {status}
+  </MultitrackPage>
 }
 
 function TrackPicker({ item, api, onDuration }) {
@@ -321,6 +318,13 @@ export function MultitrackWorkspace({ song, api }) {
 
   if (creating) return <MultitrackForm song={song} api={api} onSaved={saved} onClose={() => showCreatePage(false)} />
 
+  if (dialog?.action === 'edit') {
+    const close = () => setDialog(null)
+    return <LoadTracks song={song} api={api} item={dialog.item} onCancel={close}>
+      {data => <MultitrackForm song={song} item={data} api={api} onSaved={saved} onClose={close} />}
+    </LoadTracks>
+  }
+
   return <section className="mt-stack">
     <div className="mt-row mt-heading">
       <h2>Мультитреки {items && <span>{items.length}</span>}</h2>
@@ -348,8 +352,6 @@ export function MultitrackWorkspace({ song, api }) {
           <Button color="danger" isLoading={deleting} onPress={remove}>Удалить</Button>
         </ModalFooter>
       </ModalContent>
-    </Modal> : dialog && <LoadTracks api={api} item={dialog.item} key={dialog.item.id} onCancel={() => setDialog(null)}>
-      {data => <MultitrackForm song={song} item={data} api={api} onSaved={saved} onClose={() => setDialog(null)} />}
-    </LoadTracks>}
+    </Modal> : null}
   </section>
 }

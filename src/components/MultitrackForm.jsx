@@ -3,7 +3,7 @@ import { clickTrack } from '../api/multitracksDemo.js'
 import { createPortal } from 'react-dom'
 import MultitrackGrid, { TrackMetadata } from './MultitrackGrid.jsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Button, Input, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader, Progress, Tab, Tabs } from '@heroui/react'
+import { Button, Input, Progress, Tab, Tabs } from '@heroui/react'
 import { Maximize, Minimize } from 'lucide-react'
 import { fileSize, validateTracks } from '../api/multitracks.js'
 
@@ -225,21 +225,17 @@ export default function MultitrackForm({ song, item, api, onClose, onSaved }) {
     <Button color="primary" type="submit" form="multitrack-form" isLoading={busy}>{item ? 'Сохранить' : title}</Button>
   </>
 
-  if (item) return <Modal isOpen onClose={onClose} isDismissable={!busy} isKeyboardDismissDisabled={busy} hideCloseButton={busy} scrollBehavior="inside" size="4xl">
-    <ModalContent>
-      <ModalHeader>{title}</ModalHeader>
-      <ModalBody>{fields}</ModalBody>
-      <ModalFooter className="mt-footer">{actions}</ModalFooter>
-    </ModalContent>
-  </Modal>
+  return <MultitrackPage song={song} title={title} actions={actions}>{fields}</MultitrackPage>
+}
 
+export function MultitrackPage({ song, title, children, actions }) {
   return createPortal(<main className="flex min-h-dvh flex-col gap-5 px-4 pt-5 sm:px-8">
     <style>{'body > #root { display:none }'}</style>
     <div>
       <h1 className="text-2xl font-semibold">{title}</h1>
       {song.title && <p>{song.title}</p>}
     </div>
-    {fields}
+    {children}
     <div className="mt-footer sticky bottom-0 z-20 mt-auto flex items-center justify-end gap-3 border-t border-default-200 bg-[var(--paper)] py-4">
       {actions}
     </div>
