@@ -82,7 +82,7 @@ function FavoritesList({ session, login }) {
       endContent={removeError.status === 403 && <Button variant="light" onPress={() => login(favoritesPath)}>Войти</Button>} />}
     {items.length > 0 && <ul className={isList ? 'catalog-list' : 'catalog-grid'} role="list">
       {items.map(song => <li className="relative min-w-0" key={song.id}>
-        <Song song={song} />
+        <Song song={song} songs={items} />
         <Button isIconOnly variant="light" radius="full" color="warning" type="button"
           className={isList ? 'absolute end-0 top-1/2 -translate-y-1/2' : 'absolute end-2 top-2 bg-background shadow-sm'}
           aria-label={`Убрать «${song.title}» из избранного`} title="Убрать из избранного"

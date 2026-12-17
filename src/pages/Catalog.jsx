@@ -13,7 +13,7 @@ export default function Catalog() {
     <div className="page-title-row"><div><h1>Каталог песен</h1><p>Песни для музыкантов и команд</p></div></div>
     <CatalogViewSwitch view={view} onChange={setView} />
     <ApiState state={state} empty={Boolean(state.data) && !songs.length} />
-    <div className={view === "list" ? "catalog-list" : "catalog-grid"}>{songs.map((song) => view === "list" ? <SongRow key={song.id} song={song} /> : <SongCard key={song.id} song={song} />)}</div>
+    <div className={view === "list" ? "catalog-list" : "catalog-grid"}>{songs.map((song) => view === "list" ? <SongRow key={song.id} song={song} songs={songs} /> : <SongCard key={song.id} song={song} songs={songs} />)}</div>
     {state.data && <Pagination offset={offset} nextOffset={state.data.nextOffset} loading={state.loading} />}
   </main>
 }

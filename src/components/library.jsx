@@ -55,7 +55,7 @@ export function PlayIcon({ size = 14, filled = false }) {
   )
 }
 
-function SongPlayButton({ song }) {
+function SongPlayButton({ song, songs }) {
   const [checked, setChecked] = useState(null)
   const songId = song.publicId ?? song.id
   const unknown = song.audioUrl === undefined && song.hasAudio == null
@@ -80,14 +80,14 @@ function SongPlayButton({ song }) {
     return (
       <Button type="button" isIconOnly variant="light" radius="full" className="catalog-play"
         data-current={active} aria-label={label + ' — ' + song.title} isLoading={loading}
-        onPress={() => player.toggleSong(song)}>
+        onPress={() => player.toggleSong(song, songs)}>
         {playing ? <Pause size={18} fill="currentColor" aria-hidden="true" /> : <PlayIcon size={18} filled />}
       </Button>
     )
   }}</CatalogPlaybackConsumer>
 }
 
-export function SongCard({ song }) {
+export function SongCard({ song, songs }) {
   return <div className="catalog-tile">
     <Link className="song-card" href={`/song/${song.publicId ?? song.id}`}>
       <div className="cover-wrap" aria-hidden="true">
@@ -96,11 +96,11 @@ export function SongCard({ song }) {
       <b>{song.title}</b>
       <small>{song.artistName ?? "Исполнитель не указан"}</small>
     </Link>
-    <SongPlayButton song={song} />
+    <SongPlayButton song={song} songs={songs} />
   </div>
 }
 
-export function SongRow({ song, compact = false }) {
+export function SongRow({ song, songs, compact = false }) {
   return <div className={compact ? "song-row song-row-compact" : "song-row"}>
     {song.coverUrl && <img className="song-thumb" src={song.coverUrl} alt="" loading="lazy" />}
     <span className="song-row-text">
@@ -111,7 +111,7 @@ export function SongRow({ song, compact = false }) {
     </span>
     <span className="song-row-trailing">
       <small>{song.musicalKey ?? "—"}</small>
-      <SongPlayButton song={song} />
+      <SongPlayButton song={song} songs={songs} />
     </span>
   </div>
 }
