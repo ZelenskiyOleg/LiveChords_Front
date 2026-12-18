@@ -40,7 +40,7 @@ function Artist({ id }) {
     {authError && <p className="form-error" role="alert">{authError}</p>}
     <section className="library-section" aria-labelledby="artist-songs-heading"><div className="section-heading"><h2 id="artist-songs-heading">Песни исполнителя <span className="artist-song-count">{state.data.songCount}</span></h2><Link href="/musics">Весь каталог</Link></div>
     <ApiState state={songs} empty={Boolean(songs.data) && !songs.data.items.length} emptyText="Песни исполнителя пока не добавлены." />
-    <div className="catalog-list">{songs.data?.items.map((song) => <SongRow key={song.id} song={song} />)}</div>
+    <div className="catalog-list">{songs.data?.items.map((song) => <SongRow key={song.id} song={song} songs={songs.data.items} />)}</div>
     {songs.data && <Pagination offset={offset} nextOffset={songs.data.nextOffset} loading={songs.loading} />}</section></div></>}
   </main>
 }

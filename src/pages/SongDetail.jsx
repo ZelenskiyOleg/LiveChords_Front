@@ -42,6 +42,7 @@ import PianoChordDiagram from '../components/PianoChordDiagram.jsx'
 import { canUseMultitracks } from '../api/multitracks.js'
 import Multitracks from '../components/Multitracks.jsx'
 import AudioScrubber from '../components/AudioScrubber.jsx'
+import VolumeSlider from '../components/VolumeSlider.jsx'
 import TiltedCard from '../components/TiltedCard.jsx'
 import { SongPlaybackConsumer } from '../components/SongPlayback.jsx'
 import ArtistPhoto from '../components/ArtistPhoto.jsx'
@@ -560,6 +561,7 @@ function Song({ id, playback }) {
                     <AudioScrubber key={song.audioUrl} src={song.audioUrl}
                       currentTime={showAudio ? playback.currentTime : 0}
                       duration={showAudio ? playback.duration : 0} onSeek={playback.seek} />
+                    {showAudio && <VolumeSlider value={playback.volume} onChange={playback.setVolume} />}
                     <span>{formatDuration(showAudio ? playback.currentTime : 0)} / {formatDuration(showAudio ? playback.duration : 0)}</span>
                   </div>
                   {showAudio && playback.error && <p role="alert">Не удалось воспроизвести аудиозапись.</p>}

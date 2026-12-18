@@ -17,7 +17,7 @@ function Results({ q }) {
   return <main className="page-container catalog-page"><div className="page-title-row"><div><h1>Результаты поиска</h1><p>{q ? `По запросу «${q}»` : "Введите название песни, исполнителя или строку из текста в поиске."}</p></div></div>
     {q && <><h2>Исполнители</h2><ApiState state={artists} empty={Boolean(artists.data) && !artists.data.items.length} emptyText="Исполнители не найдены." /><div className="artist-catalog">{artists.data?.items.map((artist) => <ArtistCard key={artist.id} artist={artist} />)}</div>
     {artists.data && <Pagination offset={artistOffset} nextOffset={artists.data.nextOffset} onChange={setArtistOffset} loading={artists.loading} />}
-    <h2>Песни</h2><ApiState state={songs} empty={Boolean(songs.data) && !songs.data.items.length} emptyText="Песни не найдены." /><div className="catalog-list">{songs.data?.items.map((song) => <SongRow key={song.id} song={song} />)}</div>
+    <h2>Песни</h2><ApiState state={songs} empty={Boolean(songs.data) && !songs.data.items.length} emptyText="Песни не найдены." /><div className="catalog-list">{songs.data?.items.map((song) => <SongRow key={song.id} song={song} songs={songs.data.items} />)}</div>
     {songs.data && <Pagination offset={songOffset} nextOffset={songs.data.nextOffset} onChange={setSongOffset} loading={songs.loading} />}</>}
   </main>
 }
