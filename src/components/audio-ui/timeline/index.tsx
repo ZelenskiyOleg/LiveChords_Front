@@ -82,7 +82,7 @@ type RulerProps = ComponentProps<typeof parts.Ruler> &
  * scrubs, on the grid unless Cmd/Ctrl is held. It holds the native
  * `<input type="range">` that takes focus and the keys and carries the name.
  */
-function Ruler({
+export function Ruler({
   "aria-describedby": describedBy,
   "aria-label": label,
   "aria-labelledby": labelledBy,
@@ -110,7 +110,7 @@ type TrackResizeHandleProps = Omit<
   Naming & { children?: ReactNode };
 
 /** Sets the track's height: by dragging, or from the keyboard through its native input. A double-click gives the height up. */
-function TrackResizeHandle({
+export function TrackResizeHandle({
   "aria-describedby": describedBy,
   "aria-label": label,
   "aria-labelledby": labelledBy,
@@ -137,7 +137,7 @@ type MarkProps = Omit<ComponentProps<typeof parts.Mark>, "mark"> & {
 };
 
 /** A point of interest at a `value`, such as a cue or a loop edge. With `movable`, a drag or the arrows move it. */
-function Mark({ mark, value, ...props }: MarkProps) {
+export function Mark({ mark, value, ...props }: MarkProps) {
   return <parts.Mark {...props} mark={mark ?? String(value)} value={value} />;
 }
 
@@ -154,7 +154,7 @@ type ClipProps = Omit<ComponentProps<typeof parts.Clip>, "children"> &
  * native `<input type="range">` moves it from the keyboard and carries its
  * name, unless it is not `movable`; Delete and Backspace on it call `onClipRemove`.
  */
-function Clip({
+export function Clip({
   "aria-describedby": describedBy,
   "aria-label": label,
   "aria-labelledby": labelledBy,
@@ -192,7 +192,7 @@ type ClipHandleProps = Omit<
   };
 
 /** Trims one edge of the clip, by dragging or from the keyboard through its native input: it moves where in the source the clip begins instead of stretching it. */
-function ClipHandle({
+export function ClipHandle({
   "aria-describedby": describedBy,
   "aria-label": label,
   "aria-labelledby": labelledBy,
@@ -231,7 +231,7 @@ type ClipFadeHandleProps = Omit<
   };
 
 /** Sets one fade of the clip, by dragging or from the keyboard through its native input. A click, or Enter, steps its shape. */
-function ClipFadeHandle({
+export function ClipFadeHandle({
   "aria-describedby": describedBy,
   "aria-label": label,
   "aria-labelledby": labelledBy,
@@ -267,7 +267,7 @@ type ClipFadeProps = Omit<
 };
 
 /** Shades a fade of the clip: its curve, in a 1 by 1 box. Style its `color` for the line, and `--clip-fade-shade` for the fill. */
-function ClipFade({ clip, edge, ...props }: ClipFadeProps) {
+export function ClipFade({ clip, edge, ...props }: ClipFadeProps) {
   const Fade = edge === "in" ? parts.ClipFadeIn : parts.ClipFadeOut;
   return (
     <Fade {...props} clip={clip}>
@@ -298,7 +298,7 @@ type ScrollbarProps = Omit<ComponentProps<typeof parts.Scrollbar>, "children"> &
   };
 
 /** Where the window is in the whole timeline: a drag, a press off its thumb or its native input's keys scroll it. */
-function Scrollbar({
+export function Scrollbar({
   "aria-describedby": describedBy,
   "aria-label": label,
   "aria-labelledby": labelledBy,
@@ -330,7 +330,7 @@ type RegionProps = Omit<ComponentProps<typeof parts.Region>, "children"> &
  * the same `region` name. Its own native `<input type="range">` moves it from
  * the keyboard and carries its name, unless it is not `movable`.
  */
-function Region({
+export function Region({
   "aria-describedby": describedBy,
   "aria-label": label,
   "aria-labelledby": labelledBy,
@@ -368,7 +368,7 @@ type RegionHandleProps = Omit<
   };
 
 /** Resizes one edge of a region, by dragging or from the keyboard through its native input. */
-function RegionHandle({
+export function RegionHandle({
   "aria-describedby": describedBy,
   "aria-label": label,
   "aria-labelledby": labelledBy,
@@ -396,26 +396,14 @@ function RegionHandle({
 }
 
 /** The parts with no look: the styled timeline wears them, and so can a look of your own. */
-export const Timeline = {
-  BarTicks: parts.BarTicks,
-  Clip,
-  ClipFade,
-  ClipFadeHandle,
-  ClipHandle,
-  ClipHeader: parts.ClipHeader,
-  Lane: parts.Lane,
-  Mark,
-  Playhead: parts.Playhead,
-  Region,
-  RegionHandle,
-  Root: parts.Root,
-  Ruler,
-  ScrollThumb: parts.ScrollThumb,
-  TrackScrollbar: parts.TrackScrollbar,
-  Scrollbar,
-  TimeTicks: parts.TimeTicks,
-  Track: parts.Track,
-  TrackHeader: parts.TrackHeader,
-  TrackResizeHandle,
-  Viewport: parts.Viewport,
-};
+export const BarTicks = parts.BarTicks;
+export const ClipHeader = parts.ClipHeader;
+export const Lane = parts.Lane;
+export const Playhead = parts.Playhead;
+export const Root = parts.Root;
+export const ScrollThumb = parts.ScrollThumb;
+export const TrackScrollbar = parts.TrackScrollbar;
+export const TimeTicks = parts.TimeTicks;
+export const Track = parts.Track;
+export const TrackHeader = parts.TrackHeader;
+export const Viewport = parts.Viewport;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { waveformPeaks } from './waveformPeaks.js'
-import { Waveform } from './audio-ui/waveform/react'
+import * as Waveform from './audio-ui/waveform/react'
 
 /*
 Адаптировано из https://github.com/elevenlabs/ui/blob/main/apps/www/registry/elevenlabs-ui/ui/waveform.tsx

@@ -62,7 +62,7 @@ type ControlProps = ComponentProps<typeof parts.Control> &
  * keyboard and carries the accessible name. Leave it out for a waveform that
  * is only shown.
  */
-function Control({
+export function Control({
   "aria-describedby": describedBy,
   "aria-label": label,
   "aria-labelledby": labelledBy,
@@ -89,7 +89,7 @@ type BarsProps = Omit<ComponentProps<typeof parts.Bars>, "children"> & {
 };
 
 /** The levels as a fixed number of elements, one `Waveform.Bar` each, styled in plain CSS from `--waveform-level`. */
-function Bars({ children, count = 24, ...props }: BarsProps) {
+export function Bars({ children, count = 24, ...props }: BarsProps) {
   const indexes = Array.from({ length: count }, (_, index) => index);
   return (
     <parts.Bars count={count} {...props}>
@@ -119,7 +119,7 @@ type RegionHandleProps = Omit<
   };
 
 /** Resizes one edge of a region, by dragging or from the keyboard through its native input. */
-function RegionHandle({
+export function RegionHandle({
   "aria-describedby": describedBy,
   "aria-label": label,
   "aria-labelledby": labelledBy,
@@ -146,16 +146,11 @@ function RegionHandle({
   );
 }
 
-export const Waveform = {
-  Bar: parts.Bar,
-  Bars,
-  Canvas: parts.Canvas,
-  Control,
-  Hover: parts.Hover,
-  Marker: parts.Marker,
-  Playhead: parts.Playhead,
-  Region: parts.Region,
-  RegionHandle,
-  Root: parts.Root,
-  Thumb: parts.Thumb,
-};
+export const Bar = parts.Bar;
+export const Canvas = parts.Canvas;
+export const Hover = parts.Hover;
+export const Marker = parts.Marker;
+export const Playhead = parts.Playhead;
+export const Region = parts.Region;
+export const Root = parts.Root;
+export const Thumb = parts.Thumb;

@@ -2,8 +2,8 @@ import { Pause, Play, SkipBack, Square } from 'lucide-react'
 import { time, useMultitrackPlayback } from './useMultitrackPlayback.js'
 import { Button, Input, Slider } from '@heroui/react'
 import { memo, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { Timeline } from './audio-ui/timeline'
-import { Waveform } from './audio-ui/waveform/react'
+import * as Timeline from './audio-ui/timeline'
+import * as Waveform from './audio-ui/waveform/react'
 import { useTrackPeaks } from './waveformPeaks.js'
 
 function PreviewAudio({ track, onReady, onError }) {
