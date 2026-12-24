@@ -8,25 +8,32 @@ export default function useAuth() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  const refresh = useCallback(async (signal) => {
+  const loadSession = useCallback((signal) => {
     const current = ++requestId.current
+    const isCurrent = () => current === requestId.current && !signal?.aborted
+    return getSession(signal).then(next => {
+      if (isCurrent()) setSession(next)
+    }).catch(cause => {
+      if (isCurrent() && cause.name !== 'AbortError') {
+        setSession(null)
+        setError(cause.message)
+      }
+    }).finally(() => {
+      if (isCurrent()) setLoading(false)
+    })
+  }, [])
+
+  const refresh = useCallback((signal) => {
     setLoading(true)
     setError('')
-    try {
-      const next = await getSession(signal)
-      if (current === requestId.current && !signal?.aborted) setSession(next)
-    } catch (cause) {
-      if (current === requestId.current && cause.name !== 'AbortError') { setSession(null); setError(cause.message) }
-    } finally {
-      if (current === requestId.current && !signal?.aborted) setLoading(false)
-    }
-  }, [])
+    return loadSession(signal)
+  }, [loadSession])
 
   useEffect(() => {
     const controller = new AbortController()
-    refresh(controller.signal)
+    loadSession(controller.signal)
     return () => controller.abort()
-  }, [refresh])
+  }, [loadSession])
 
   useEffect(() => {
     const clear = () => { requestId.current += 1; setSession(null); setLoading(false); setError('') }
