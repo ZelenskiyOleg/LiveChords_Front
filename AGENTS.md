@@ -25,3 +25,11 @@ References:
 3. **Implement:** Migrate one screen or shared UI area at a time. Preserve user flows, state, validation, API contracts, and business logic. Reuse existing application components and replace their UI elements in place.
 4. **Verify:** Run the applicable project checks, including `npm run lint` and `npm run build`. Exercise the affected flows. Where applicable, check keyboard operation, focus behavior, field labels, loading and error states, and supported viewport sizes.
 5. **Report:** Compare the changes with the inventory. Check for remaining legacy UI imports and local UI implementations in the migrated scope. Record migrated areas, user-approved exceptions, unresolved elements, and verification results.
+
+## Разработка и проверка
+
+Прочитай `README.md`. Из корня выполни `npm run lint`, `node --test src/api/*.test.js src/seo/*.test.js` и `npm run build`. Для публичных страниц сравни прямое открытие с клиентским переходом, включая URL, статус и данные. В редакторе различай подтверждённую публикацию и ошибку обновления карточки. При таком сбое повторяй чтение.
+
+## Границы изменений
+
+Перед правками проверь ветку, `git status --short --branch` и существующие изменения. Сохраняй чужую работу. После правок проверь diff и новые файлы. Укажи выполненные проверки, результат и оставшиеся риски. Не включай в коммит посторонние файлы, секреты и персональные данные. Выполняй коммит, отправку и выпуск только в рамках поручения с учётом правил проекта.
