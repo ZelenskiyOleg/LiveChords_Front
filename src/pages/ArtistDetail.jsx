@@ -2,8 +2,9 @@ import { Button, Checkbox, Link, Modal, ModalBody, ModalContent, ModalFooter, Mo
 import { useState } from "react"
 import usePublic from "../api/usePublic.js"
 import { catalogPath } from "../api/public.js"
-import ApiState, { Pagination } from "../components/ApiState.jsx"
-import { useCatalogPagination } from "../seo/pagination.js"
+import CatalogPagination from "../components/CatalogPagination.jsx"
+import ApiState from "../components/ApiState.jsx"
+import { pageSize, useCatalogPagination } from "../seo/pagination.js"
 import { useNavigate, useParams } from "react-router-dom"
 import { SongRow } from "../components/library.jsx"
 import ArtistPhoto from "../components/ArtistPhoto.jsx"
@@ -41,7 +42,7 @@ function Artist({ id }) {
     <section className="library-section" aria-labelledby="artist-songs-heading"><div className="section-heading"><h2 id="artist-songs-heading">Песни исполнителя <span className="artist-song-count">{state.data.songCount}</span></h2><Link href="/musics">Весь каталог</Link></div>
     <ApiState state={songs} empty={Boolean(songs.data) && !songs.data.items.length} emptyText="Песни исполнителя пока не добавлены." />
     <div className="catalog-list">{songs.data?.items.map((song) => <SongRow key={song.id} song={song} songs={songs.data.items} />)}</div>
-    {songs.data && <Pagination offset={offset} nextOffset={songs.data.nextOffset} loading={songs.loading} />}</section></div></>}
+    {songs.data && <CatalogPagination resource={`artists/${encodeURIComponent(id)}/songs`} total={Math.ceil(state.data.songCount / pageSize)} offset={offset} nextOffset={songs.data.nextOffset} loading={songs.loading} />}</section></div></>}
   </main>
 }
 

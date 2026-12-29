@@ -75,11 +75,6 @@ main.page-container.catalog-page.search-page {
 .search-page .catalog-list .song-row-text small { font-size: 12px; }
 .search-page .catalog-list .song-row-trailing small { font-size: 13px; min-width: 32px; }
 .search-page .catalog-list .catalog-play { opacity: 1; }
-.search-page .search-pager { display: flex; justify-content: center; margin: 22px auto 0; }
-.search-pager ul { align-items: center; gap: 4px; }
-.search-pager button { width: 36px; min-width: 0; height: 36px; font-size: 14px; font-weight: 600; }
-.search-pager button[aria-current] { background: #3269e8; color: white; }
-.search-gap { width: 24px; text-align: center; color: var(--muted-ink); }
 @media (max-width: 1090px) {
   .search-artists { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -100,9 +95,6 @@ main.page-container.catalog-page.search-page {
   .search-artists .artist-list-photo { width: 40px; height: 40px; }
   .search-artists .artist-card b, .search-page .catalog-list .song-row-text b { font-size: 13px; }
   .search-page .catalog-list .song-row { gap: 9px; }
-  .search-pager ul { gap: 2px; }
-  .search-pager button { width: min(7.5vw, 35px); font-size: 13px; padding: 0; }
-  .search-gap { width: 4vw; }
 }
 @media (max-width: 360px) {
   .search-label { gap: 4px; font-size: 13px; }

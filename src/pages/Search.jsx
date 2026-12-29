@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Button, Pagination, Tab, Tabs } from '@heroui/react'
-import { ChevronLeft, ChevronRight, Music2, Users } from 'lucide-react'
+import { Tab, Tabs } from '@heroui/react'
+import { Music2, Users } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import usePublic from '../api/usePublic.js'
 import { catalogPath } from '../api/public.js'
 import { countSearchResults } from '../api/catalogPages.js'
 import { pageSize } from '../seo/pagination.js'
-import ApiState, { Pagination as PageArrows } from '../components/ApiState.jsx'
+import PageNumbers from '../components/PageNumbers.jsx'
+import ApiState from '../components/ApiState.jsx'
 import { SongRow, ArtistCard } from '../components/library.jsx'
 import '../styles/search.css'
 
@@ -49,7 +50,7 @@ function useSearchList(resource, q) {
   }
   const total = state.data?.items.length && state.data.nextOffset == null
     ? offset + state.data.items.length : known ?? count
-  return { page, offset, state, total, goTo, hasResults: first.data?.items.length > 0 }
+  return { page, state, total, goTo, hasResults: first.data?.items.length > 0 }
 }
 
 function Results({ q }) {
@@ -77,7 +78,7 @@ function Title({ icon: Icon, label, total }) {
 }
 
 function List({ list, artists = false }) {
-  const { state, page, total, offset, goTo } = list
+  const { state, page, total, goTo } = list
   const items = state.data?.items ?? []
   const pages = Math.ceil(total / pageSize)
   return <>
@@ -85,26 +86,8 @@ function List({ list, artists = false }) {
     {artists
       ? <div className="search-artists">{items.map(artist => <ArtistCard compact key={artist.id} artist={artist} />)}</div>
       : <div className="catalog-list">{items.map(song => <SongRow key={song.id} song={song} songs={items} />)}</div>}
-    {pages > 1 && pages >= page
-      ? <Pagination aria-label={artists ? 'Страницы исполнителей' : 'Страницы песен'}
-          className="search-pager" page={page} total={pages} onChange={goTo} isDisabled={state.loading}
-          showControls boundaries={2} siblings={1} disableAnimation renderItem={pageItem} />
-      : (page > 1 || state.data?.nextOffset != null) && <PageArrows hidePageLabel offset={offset}
-          nextOffset={state.data?.nextOffset} loading={state.loading} onChange={value => goTo(value / pageSize + 1)} />}
+    <PageNumbers label={artists ? 'Страницы исполнителей' : 'Страницы песен'}
+      page={page} total={pages} hasNext={state.data && state.data.nextOffset != null}
+      disabled={state.loading} onChange={goTo} />
   </>
-}
-
-function pageItem({ key, value, page, activePage, total, isActive, onPress }) {
-  if (value === 'dots') return <li key={key} aria-hidden="true" className="search-gap">…</li>
-  // HeroUI includes a sixth number at the edges. Keep five before the gap.
-  if (total > 9 && ((activePage <= 4 && value === 6) || (activePage >= total - 3 && value === total - 5))) return null
-  const prev = value === 'prev'
-  const next = value === 'next'
-  return <li key={key}>
-    <Button isIconOnly size="sm" radius="sm" variant={isActive ? 'solid' : 'light'} color={isActive ? 'primary' : 'default'}
-      aria-label={prev ? 'Предыдущая страница' : next ? 'Следующая страница' : `Страница ${page}`}
-      aria-current={isActive ? 'page' : undefined} isDisabled={page < 1 || page > total} onPress={onPress}>
-      {prev ? <ChevronLeft size={17} /> : next ? <ChevronRight size={17} /> : value}
-    </Button>
-  </li>
 }

@@ -1,6 +1,7 @@
 import { Check, X, Pencil, Plus, RefreshCw, CirclePause, RotateCcw, Search, ChevronDown, MoreVertical } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Button, Input, Select, SelectItem, Table, TableHeader, TableColumn, TableBody, TableRow, TableCell, Spinner, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem, Pagination } from '@heroui/react'
+import PageNumbers from './PageNumbers.jsx'
+import { Button, Input, Select, SelectItem, Table, TableHeader, TableColumn, TableBody, TableRow, TableCell, Spinner, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem } from '@heroui/react'
 import { createTheme, themeOptions, themePermissions, updateTheme } from '../api/themes.js'
 
 export function ThemeSelect({ catalog, ids = [], onChange, disabled }) {
@@ -166,7 +167,7 @@ export function ThemeTable({ catalog, session }) {
       </Table>
     </div>
     <div className="account-themes-footer">
-      <Pagination aria-label="Пагинация тем" variant="light" radius="sm" showControls total={pages} page={currentPage} onChange={setPage} isDisabled={controlsDisabled || catalog.loading} />
+      <PageNumbers label="Пагинация тем" total={pages} page={currentPage} onChange={setPage} disabled={controlsDisabled || catalog.loading} />
       <span>Выбрано: {selectedCount} из {filtered.length}</span>
     </div>
     {error && <p role="alert" className="form-error">{error}</p>}

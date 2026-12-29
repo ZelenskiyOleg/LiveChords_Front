@@ -1,12 +1,22 @@
 import { Alert, Button, Link, Spinner } from '@heroui/react'
 import { Star } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { getFavorites, setSongFavorite } from '../api/favorites.js'
+import { favoritesPageSize, getFavorites, setSongFavorite } from '../api/favorites.js'
+import { lastPage } from '../api/catalogPages.js'
+import PageNumbers from '../components/PageNumbers.jsx'
 import useAuth from '../api/useAuth.js'
 import ApiState from '../components/ApiState.jsx'
 import { CatalogViewSwitch, SongCard, SongRow } from '../components/library.jsx'
 
 const favoritesPath = '/favorites'
+
+function countPages(signal) {
+  return lastPage(2, async page => {
+    signal.throwIfAborted()
+    const result = await getFavorites((page - 1) * favoritesPageSize, 1)
+    return result.items.length > 0
+  })
+}
 
 function LoginNotice({ login, expired = false }) {
   return (
@@ -21,6 +31,7 @@ function FavoritesList({ session, login }) {
   const [items, setItems] = useState([])
   const [nextOffset, setNextOffset] = useState(null)
   const [page, setPage] = useState({ offset: 0 })
+  const [revision, setRevision] = useState(0)
   const [loading, setLoading] = useState(true)
   const [listError, setListError] = useState(null)
   const [removeError, setRemoveError] = useState(null)
@@ -32,11 +43,7 @@ function FavoritesList({ session, login }) {
       try {
         const result = await getFavorites(page.offset)
         if (!active) return
-        setItems(current => {
-          if (page.offset === 0) return result.items
-          const ids = new Set(current.map(song => song.id))
-          return [...current, ...result.items.filter(song => !ids.has(song.id))]
-        })
+        setItems(result.items)
         setNextOffset(result.nextOffset)
       } catch (error) {
         if (active) setListError(error)
@@ -50,6 +57,7 @@ function FavoritesList({ session, login }) {
 
   function loadPage(offset) {
     setListError(null)
+    setItems([])
     setLoading(true)
     setPage({ offset })
   }
@@ -59,7 +67,7 @@ function FavoritesList({ session, login }) {
     setRemoveError(null)
     try {
       await setSongFavorite(songId, false, session)
-      setItems(current => current.filter(song => song.id !== songId))
+      setRevision(value => value + 1)
       // После удаления серверные смещения меняются.
       loadPage(0)
     } catch (error) {
@@ -95,11 +103,12 @@ function FavoritesList({ session, login }) {
     {listError && <ApiState state={{ error: listError, retry: () => loadPage(page.offset) }} />}
     {loading && !items.length && <Spinner label="Загрузка избранного…" size="sm" />}
     {!loading && !listError && !items.length && <p role="status">Добавляйте песни в избранное звёздочкой на странице песни.</p>}
-    {!listError && nextOffset !== null && items.length > 0 && <div className="mt-6 flex justify-center">
-      <Button variant="flat" isLoading={loading} isDisabled={loading || removingId !== null} onPress={() => loadPage(nextOffset)}>
-        Показать ещё
-      </Button>
-    </div>}
+    <PageNumbers key={revision} label="Страницы избранного" page={page.offset / favoritesPageSize + 1}
+      hasNext={!loading && !listError && nextOffset != null} loadTotal={countPages} disabled={loading || removingId !== null}
+      onChange={value => {
+        loadPage((value - 1) * favoritesPageSize)
+        window.scrollTo({ top: 0, behavior: 'instant' })
+      }} />
   </>
 }
 

@@ -3,9 +3,10 @@ import { pageSize } from '../seo/pagination.js'
 
 // The public API returns nextOffset but no total. Probe page boundaries with
 // one-item requests, then find the last nonempty page by binary search.
-export async function findCatalogPages(resource, signal, load = getPublic) {
+export async function findCatalogPages(resource, signal, load = getPublic, q = '') {
   async function exists(page) {
     const query = new URLSearchParams({ limit: '1', offset: String((page - 1) * pageSize) })
+    if (q) query.set('q', q)
     const result = await load(`/api/${resource}?${query}`, signal)
     if (!Array.isArray(result.items)) throw new Error('Некорректный ответ каталога')
     return result.items.length > 0
@@ -14,7 +15,7 @@ export async function findCatalogPages(resource, signal, load = getPublic) {
   return lastPage(1, exists)
 }
 
-async function lastPage(low, exists) {
+export async function lastPage(low, exists) {
   let high = low * 2
   while (await exists(high)) {
     low = high

@@ -1,6 +1,8 @@
 import { Alert, Button, Link, Select, SelectItem, Spinner } from '@heroui/react'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { changeFeedbackStatus, listFeedback } from '../api/feedback.js'
+import { lastPage } from '../api/catalogPages.js'
+import PageNumbers from './PageNumbers.jsx'
 
 const statuses = { new: 'Новое', in_progress: 'В работе', closed: 'Закрыто' }
 const filters = { all: 'Все статусы', ...statuses }
@@ -40,6 +42,11 @@ export default function FeedbackInbox({ session, onAccessDenied }) {
   const [error, setError] = useState('')
   const key = `${filter}-${page}-${revision}`
   const current = result?.key === key ? result : null
+  const countPages = useCallback(signal => lastPage(2, async number => {
+    signal.throwIfAborted()
+    const rows = await listFeedback(filter === 'all' ? '' : filter, (number - 1) * pageSize, 1)
+    return rows.length > 0
+  }), [filter])
 
   useEffect(() => {
     let active = true
@@ -104,13 +111,9 @@ export default function FeedbackInbox({ session, onAccessDenied }) {
           <FeedbackMessage message={item.message} />
         </article>
       ))}
-      {current?.rows && (page > 1 || current.rows.length > pageSize) && (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button isDisabled={page === 1 || !!saving} onPress={() => { setError(''); setPage(page - 1) }}>Назад</Button>
-          <span>Страница {page}</span>
-          <Button isDisabled={current.rows.length <= pageSize || !!saving} onPress={() => { setError(''); setPage(page + 1) }}>Далее</Button>
-        </div>
-      )}
+      <PageNumbers key={revision} label="Страницы обращений" page={page} loadTotal={countPages}
+        hasNext={current?.rows && current.rows.length > pageSize} disabled={!current || !!saving}
+        onChange={value => { setError(''); setPage(value) }} />
     </div>
   )
 }
