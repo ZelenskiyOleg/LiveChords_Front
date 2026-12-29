@@ -1,4 +1,4 @@
-import { getPublic } from './public.js'
+import { catalogPath, getPublic } from './public.js'
 import { pageSize } from '../seo/pagination.js'
 
 // The public API returns nextOffset but no total. Probe page boundaries with
@@ -11,7 +11,11 @@ export async function findCatalogPages(resource, signal, load = getPublic) {
     return result.items.length > 0
   }
   if (!await exists(1)) return 1
-  let low = 1, high = 2
+  return lastPage(1, exists)
+}
+
+async function lastPage(low, exists) {
+  let high = low * 2
   while (await exists(high)) {
     low = high
     high *= 2
@@ -23,4 +27,18 @@ export async function findCatalogPages(resource, signal, load = getPublic) {
     else high = mid
   }
   return low
+}
+
+// Called only when the first search page already confirms a second page.
+// Read the last page at its normal size to include the partial row count.
+export async function countSearchResults(resource, q, signal, load = getPublic) {
+  const read = (offset, limit) => load(catalogPath(resource, { q, offset, limit }), signal)
+  const last = await lastPage(2, async page => {
+    const result = await read((page - 1) * pageSize, 1)
+    return result.items.length > 0
+  })
+  const offset = (last - 1) * pageSize
+  const result = await read(offset, pageSize)
+  if (!result.items.length || result.nextOffset != null) throw new Error('Результаты поиска изменились')
+  return offset + result.items.length
 }
