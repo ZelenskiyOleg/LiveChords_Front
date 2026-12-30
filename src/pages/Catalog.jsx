@@ -1,3 +1,4 @@
+import { usePageHead } from '../seo/usePageHead.js'
 import { useState } from "react"
 import usePublic from "../api/usePublic.js"
 import { catalogPath } from "../api/public.js"
@@ -9,6 +10,7 @@ export default function Catalog() {
   const { offset } = useCatalogPagination()
   const [view, setView] = useState("list")
   const state = usePublic(catalogPath("songs", { offset }))
+  usePageHead(null, null, state.data)
   const songs = state.data?.items ?? []
   return <main className="page-container catalog-page">
     <div className="page-title-row"><div><h1>Каталог песен</h1><p>Песни для музыкантов и команд</p></div></div>

@@ -1,3 +1,4 @@
+import { usePageHead } from '../seo/usePageHead.js'
 import { Button, Checkbox, Link, Modal, ModalBody, ModalContent, ModalFooter, ModalHeader } from '@heroui/react'
 import { useState } from "react"
 import usePublic from "../api/usePublic.js"
@@ -24,6 +25,7 @@ function Artist({ id }) {
   const { session, error: authError } = useAuth()
   const state = usePublic(`/api/artists/${encodeURIComponent(id)}`)
   const songs = usePublic(state.data ? catalogPath(`artists/${encodeURIComponent(id)}/songs`, { offset }) : null)
+  usePageHead('artist', state.data, songs.data)
   return <main className="artist-detail">
     {!state.data && <div className="page-container"><ApiState state={state} /></div>}
     {state.data && <><header className="artist-banner">

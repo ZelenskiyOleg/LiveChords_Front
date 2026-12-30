@@ -1,3 +1,4 @@
+import { usePageHead } from '../seo/usePageHead.js'
 import { Image, Link } from '@heroui/react'
 import { Disc3 } from 'lucide-react'
 import { useParams } from 'react-router-dom'
@@ -15,6 +16,7 @@ export default function AlbumDetail() {
   const [updatedCover, setUpdatedCover] = useState(null)
   const state = usePublic(`/api/albums/${encodeURIComponent(id)}`)
   const album = state.data
+  usePageHead('album', album)
   const artist = usePublic(album ? `/api/artists/${encodeURIComponent(album.artistId)}` : null)
   const photo = artist.data?.mainPhotoUrls?.[0]
   const background = artist.data?.backgroundPhotoUrls?.[0] ?? photo

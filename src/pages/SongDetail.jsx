@@ -1,3 +1,4 @@
+import { usePageHead } from '../seo/usePageHead.js'
 import SongFeedback from '../components/SongFeedback.jsx'
 import { Select, SelectItem, Button, Link, Image, Spinner, Popover, PopoverTrigger, PopoverContent, Slider, Tooltip, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem } from '@heroui/react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
@@ -297,6 +298,7 @@ function Song({ id, playback }) {
   const { session, authLoading, reportEvent, setPreparedTrack } = playback
   const state = usePublic(`/api/songs/${encodeURIComponent(id)}`)
   const song = state.data
+  usePageHead('song', song)
   const { id: songId, publicId, audioUrl, audioDurationSeconds, coverUrl, title, isCover, isTranslation } = song ?? {}
   const visitId = useSongView(songId, Boolean(song), reportEvent)
   const audioTrack = useMemo(() => audioUrl ? {

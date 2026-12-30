@@ -1,3 +1,4 @@
+import { useRouteHead } from './seo/usePageHead.js'
 import { HeroUIProvider, Link } from '@heroui/react'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Route, Routes, useLocation, useNavigate } from 'react-router-dom'
@@ -63,6 +64,7 @@ export default function App() {
   const { pathname, search } = useLocation()
 
   const page = pathname + search
+  useRouteHead()
   const previousPage = useRef(page)
 
   useLayoutEffect(() => {
