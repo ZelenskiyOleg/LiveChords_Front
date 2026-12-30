@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@heroui/react'
+import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import '../styles/page-numbers.css'
 
@@ -11,7 +12,7 @@ function visiblePages(page, end) {
     n > all[i - 1] + 1 ? [null, n] : [n])
 }
 
-export default function PageNumbers({ label, page, total, hasNext, loadTotal, disabled, onChange }) {
+export default function PageNumbers({ label, page, total, hasNext, loadTotal, disabled, onChange, hrefFor }) {
   const [found, setFound] = useState(null)
   const measured = found && found.source === loadTotal ? found.total : null
   const needsCount = !!loadTotal && !total && hasNext && measured == null
@@ -31,10 +32,13 @@ export default function PageNumbers({ label, page, total, hasNext, loadTotal, di
   const pages = visiblePages(page, end >= page ? end : page + Number(next))
 
   function button(target, title, child, inactive, active = false) {
-    return <Button key={title} type="button" isIconOnly size="sm" radius="sm"
+    const action = hrefFor && !inactive && !disabled && !active
+      ? { as: Link, to: hrefFor(target) }
+      : { type: 'button', onPress: () => { if (!active) onChange?.(target) } }
+    return <Button key={title} {...action} isIconOnly size="sm" radius="sm"
       variant={active ? 'solid' : 'light'} color={active ? 'primary' : 'default'}
       aria-label={title} aria-current={active ? 'page' : undefined}
-      isDisabled={disabled || inactive} onPress={() => { if (!active) onChange(target) }}>
+      isDisabled={disabled || inactive}>
       {child}
     </Button>
   }

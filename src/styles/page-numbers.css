@@ -7,7 +7,7 @@
   margin: 22px auto 0;
   font-variant-numeric: tabular-nums;
 }
-.page-numbers button {
+.page-numbers :is(button, a) {
   width: auto;
   min-width: 36px;
   height: 36px;
@@ -15,12 +15,13 @@
   font-size: 14px;
   font-weight: 600;
 }
+.page-numbers a { line-height: 1.5; text-align: center; }
 .page-numbers button[aria-current] { background: #3269e8; color: white; }
 .page-numbers > span { width: 24px; text-align: center; color: var(--muted-ink); }
 .account-themes-footer .page-numbers { margin: 0; }
 .catalog-pagination .page-numbers { margin: 0; }
 @media (max-width: 670px) {
   .page-numbers { gap: 2px; }
-  .page-numbers button { min-width: min(8vw, 35px); font-size: 13px; padding: 0 2px; }
+  .page-numbers :is(button, a) { min-width: min(8vw, 35px); font-size: 13px; padding: 0 2px; }
   .page-numbers > span { width: 4vw; }
 }

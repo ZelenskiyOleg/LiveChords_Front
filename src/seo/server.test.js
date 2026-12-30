@@ -175,3 +175,22 @@ test('Большой каталог проверяется через поиск
   assert.equal(await songLabel(song, read), 'G')
   assert.deepEqual(paths, ['', 'Песня'])
 })
+
+test('Sitemap выводит только достоверное updatedAt из списка без чтения карточек', async () => {
+  for (const kind of ['song', 'album', 'artist']) {
+    const xml = await generateSitemap('/sitemaps/' + kind + '-1.xml', async path => {
+      assert.ok(path.startsWith('/api/' + kind + 's?'))
+      return { items: [
+        { id: songId, updatedAt: '2024-12-11T09:30:00+03:00' },
+        { id: artistId, updatedAt: '2024-02-29' },
+        { id: albumId, addedAt: '2024-01-01' },
+      ] }
+    })
+    assert.deepEqual([...xml.matchAll(/<lastmod>(.*?)<\/lastmod>/g)].map(m => m[1]),
+      ['2024-12-11T06:30:00.000Z', '2024-02-29'])
+  }
+  for (const updatedAt of ['2024-02-31', '2999-01-01', 'bad', null, '2024-10-10T12:00:00']) {
+    const xml = await generateSitemap('/sitemaps/song-1.xml', async () => ({ items: [{ id: songId, updatedAt }] }))
+    assert.doesNotMatch(xml, /lastmod/)
+  }
+})

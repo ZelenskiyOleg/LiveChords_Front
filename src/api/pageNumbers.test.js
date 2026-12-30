@@ -23,5 +23,16 @@ test('Общая навигация показывает три первых и 
     assert.equal(render(1, 8), '1 2 3 … 7 8')
     assert.equal(render(9, 10), '1 2 3 … 9 10')
     assert.equal(render(50, 100), '1 2 3 … 50 … 99 100')
+    const { default: CatalogPagination } = await vite.ssrLoadModule('/src/components/CatalogPagination.jsx')
+    const { MemoryRouter } = await import('react-router-dom')
+    for (const path of ['/musics', '/artists', '/artist/abc']) {
+      const markup = props => renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: [path + '?page=2'] },
+        createElement(CatalogPagination, { resource: 'songs', offset: 24, nextOffset: 48, ...props })))
+      const html = markup({})
+      assert.deepEqual([...html.matchAll(/<a [^>]*href="([^"]+)"/g)].map(m => m[1]),
+        [path, path, path + '?page=3', path + '?page=3'])
+      assert.doesNotMatch(markup({ onChange() {} }), /href=/)
+      assert.doesNotMatch(markup({ nextOffset: null }), /page=3/)
+    }
   } finally { await vite.close() }
 })

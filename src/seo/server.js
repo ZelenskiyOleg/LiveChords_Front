@@ -222,9 +222,23 @@ export function renderHead(page) {
 
 export const robots = `User-agent: *\nAllow: /\nSitemap: ${absoluteUrl('/sitemap.xml')}\n`
 
-function sitemapXml(type, entries) {
+// A publication date, release year or sitemap generation time isn't a modification date.
+function modificationDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/.test(value)) return ''
+  const date = new Date(value)
+  const day = new Date(value.slice(0, 10))
+  if (!Number.isFinite(date.getTime()) || date.getTime() > Date.now() ||
+      day.toISOString().slice(0, 10) !== value.slice(0, 10)) return ''
+  return value.length === 10 ? value : date.toISOString()
+}
+
+function sitemapXml(type, entries, dates = new Map()) {
   const item = type === 'sitemapindex' ? 'sitemap' : 'url'
-  const lines = entries.map(url => `  <${item}><loc>${escapeMarkup(url)}</loc></${item}>`)
+  const lines = entries.map(url => {
+    const date = dates.get(url)
+    const lastmod = date ? `<lastmod>${date}</lastmod>` : ''
+    return `  <${item}><loc>${escapeMarkup(url)}</loc>${lastmod}</${item}>`
+  })
   return `<?xml version="1.0" encoding="UTF-8"?>\n<${type} xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${lines.join('\n')}\n</${type}>\n`
 }
 
@@ -274,18 +288,19 @@ export async function generateSitemap(pathname, read) {
   const resource = entityResources[kind]
   const start = (Number(index) - 1) * sitemapChunkSize
   const end = start + sitemapChunkSize
-  const urls = new Set()
+  const urls = new Map()
 
   for (let offset = start; offset < end; offset += sitemapApiLimit) {
     const { items, nextOffset } = await sitemapList(read, resource, offset, sitemapApiLimit)
-    for (const { id, publicId } of items) {
+    for (const { id, publicId, updatedAt } of items) {
       if (!uuid.test(id)) throw new Error(`Invalid ID for sitemap: ${resource}`)
       const slug = kind === 'song' && songPublicId.test(publicId) ? publicId : id.toLowerCase()
-      urls.add(absoluteUrl(`/${kind}/${slug}`))
+      const url = absoluteUrl(`/${kind}/${slug}`)
+      urls.set(url, modificationDate(updatedAt) || urls.get(url))
     }
     if (nextOffset == null) break
     if (nextOffset !== offset + sitemapApiLimit) throw new Error(`Invalid pagination for sitemap: ${resource}`)
   }
 
-  return urls.size ? sitemapXml('urlset', [...urls]) : null
+  return urls.size ? sitemapXml('urlset', [...urls.keys()], urls) : null
 }

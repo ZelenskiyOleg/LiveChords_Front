@@ -1,4 +1,5 @@
 import { usePageHead } from '../seo/usePageHead.js'
+import { goal } from '../api/metrika.js'
 import SongFeedback from '../components/SongFeedback.jsx'
 import { Select, SelectItem, Button, Link, Image, Spinner, Popover, PopoverTrigger, PopoverContent, Slider, Tooltip, Dropdown, DropdownTrigger, DropdownMenu, DropdownItem } from '@heroui/react'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
@@ -273,6 +274,7 @@ function FavoriteButton({ songId, publicId, session, authLoading }) {
     try {
       await setSongFavorite(songId, next, session)
       setIsFavorite(next)
+      if (next) goal('lc_favorite_add')
     } catch (cause) {
       setError(cause)
     } finally {
@@ -412,6 +414,11 @@ function Song({ id, playback }) {
   }
 
   const [steps, setSteps] = useState(0)
+  const previousSteps = useRef(steps)
+  useEffect(() => {
+    if (steps !== previousSteps.current) goal('lc_transpose')
+    previousSteps.current = steps
+  }, [steps])
   const [capo, setCapo] = useState(0)
   const [notation, setNotation] = useState('sharp')
   const [fontSize, setFontSize] = useState(18)
