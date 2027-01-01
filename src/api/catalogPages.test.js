@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { countSearchResults, findCatalogPages } from './catalogPages.js'
+import { searchPagePath, findCatalogPages } from './catalogPages.js'
 
 for (const count of [0, 1, 24, 25, 120, 241, 2400]) {
   test(`finds page count for ${count} items`, async () => {
@@ -20,23 +20,16 @@ test('propagates request failure', async () => {
   await assert.rejects(findCatalogPages('songs', undefined, async () => { throw new Error('offline') }), /offline/)
 })
 
-test('counts filtered results including partial and full final pages without scanning every page', async () => {
+test('Поиск запрашивает количество только на первой странице каждой вкладки', () => {
   const q = 'Свет + мир & music'
-  const signal = new AbortController().signal
-  for (const count of [25, 48, 49, 96, 237, 704, 24000]) {
-    let requests = 0
-    const load = async (path, requestSignal) => {
-      requests++
-      assert.equal(requestSignal, signal)
-      const { pathname, searchParams } = new URL(path, 'https://example.test')
-      assert.equal(pathname, '/api/artists')
-      assert.equal(searchParams.get('q'), q)
-      const offset = Number(searchParams.get('offset'))
-      const limit = Number(searchParams.get('limit'))
-      const items = Array(Math.max(0, Math.min(count - offset, limit)))
-      return { items, nextOffset: offset + limit < count ? offset + limit : null }
+  for (const resource of ['artists', 'songs']) {
+    for (const page of [1, 2, 824]) {
+      const url = new URL(searchPagePath(resource, q, page), 'https://example.test')
+      assert.equal(url.pathname, '/api/' + resource)
+      assert.equal(url.searchParams.get('q'), q)
+      assert.equal(url.searchParams.get('limit'), '24')
+      assert.equal(url.searchParams.get('offset'), String((page - 1) * 24))
+      assert.equal(url.searchParams.get('includeTotal'), page === 1 ? 'true' : null)
     }
-    assert.equal(await countSearchResults('artists', q, signal, load), count)
-    assert.ok(requests <= 20)
   }
 })
