@@ -26,7 +26,6 @@ export function useMetrika(page) {
   useEffect(() => {
     const url = new URL(window.location.href)
     url.hash = ''
-    const dynamic = /^\/(?:musics|artists|(?:artist|song|album)\/[^/]+)\/?$/.test(url.pathname)
     function report() {
       if (previous.current === url.href || location.pathname + location.search !== page) return
       const referer = previous.current ?? document.referrer
@@ -36,25 +35,29 @@ export function useMetrika(page) {
       if (name) goal(name)
     }
 
-    // Dynamic pages replace the placeholder title after loading public data.
-    // Observe only until the first usable title or a bounded fallback.
-    if (!dynamic || document.title !== 'LiveChords') {
-      report()
-      return
-    }
-    const observer = new MutationObserver(() => {
-      if (document.title !== 'LiveChords') finish()
-    })
-    const timer = setTimeout(finish, 4000)
-    function stop() {
-      observer.disconnect()
-      clearTimeout(timer)
-    }
-    function finish() {
-      stop()
-      report()
-    }
-    observer.observe(document.head, { childList: true, subtree: true })
-    return stop
+    return afterPageTitle(document, report)
   }, [page])
+}
+
+export function afterPageTitle(doc, report) {
+  // У служебных страниц LiveChords остаётся итоговым заголовком.
+  const ready = () => doc.title !== 'LiveChords' || doc.head.querySelector('meta[name="robots"][content="noindex"]')
+  if (ready()) {
+    report()
+    return
+  }
+  const observer = new MutationObserver(() => {
+    if (ready()) finish()
+  })
+  const timer = setTimeout(finish, 4000)
+  function stop() {
+    observer.disconnect()
+    clearTimeout(timer)
+  }
+  function finish() {
+    stop()
+    report()
+  }
+  observer.observe(doc.head, { childList: true, subtree: true })
+  return stop
 }

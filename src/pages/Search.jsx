@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Tab, Tabs } from '@heroui/react'
 import { Music2, Users } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import usePublic from '../api/usePublic.js'
-import { catalogPath } from '../api/public.js'
-import { countSearchResults } from '../api/catalogPages.js'
+import { searchPagePath } from '../api/catalogPages.js'
 import { pageSize } from '../seo/pagination.js'
 import PageNumbers from '../components/PageNumbers.jsx'
 import ApiState from '../components/ApiState.jsx'
@@ -25,23 +24,11 @@ export default function Search() {
 
 function useSearchList(resource, q) {
   const [page, setPage] = useState(1)
-  const [count, setCount] = useState(null)
   const offset = (page - 1) * pageSize
-  // Keep the first response while paging so counts are calculated once per query.
-  const first = usePublic(catalogPath(resource, { q, limit: pageSize }))
-  const other = usePublic(page > 1 ? catalogPath(resource, { q, limit: pageSize, offset }) : null)
+  const first = usePublic(searchPagePath(resource, q, 1))
+  const other = usePublic(page > 1 ? searchPagePath(resource, q, page) : null)
   const state = page === 1 ? first : other
-  const known = first.data?.nextOffset == null ? first.data?.items.length : first.data.total ?? first.data.totalCount
-  const needsCount = Boolean(first.data && known == null)
-  useEffect(() => {
-    if (!needsCount) return
-    const controller = new AbortController()
-    countSearchResults(resource, q, controller.signal).then(
-      total => { if (!controller.signal.aborted) setCount(total) },
-      () => { /* Keep previous/next navigation available if counting fails. */ },
-    )
-    return () => controller.abort()
-  }, [resource, q, needsCount])
+  const known = first.data?.totalCount ?? (first.data?.nextOffset == null ? first.data?.items.length : null)
 
   function goTo(next) {
     if (next === page) return
@@ -49,7 +36,7 @@ function useSearchList(resource, q) {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }
   const total = state.data?.items.length && state.data.nextOffset == null
-    ? offset + state.data.items.length : known ?? count
+    ? offset + state.data.items.length : known
   return { page, state, total, goTo, hasResults: first.data?.items.length > 0 }
 }
 
