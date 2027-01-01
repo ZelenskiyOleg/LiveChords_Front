@@ -6,8 +6,18 @@ import {
 import { Ellipsis } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { request } from '../api/drafts.js'
+import { lastPage } from '../api/catalogPages.js'
+import PageNumbers from './PageNumbers.jsx'
 
 const usersPath = '/api/admin/live-id/users'
+
+function countPages(signal) {
+  return lastPage(2, async page => {
+    signal.throwIfAborted()
+    const result = await request(`${usersPath}?page=${page}`, { fallback: 'Не удалось загрузить аккаунты' })
+    return result.items.length > 0
+  })
+}
 
 const roles = {
   user: 'Пользователь',
@@ -67,6 +77,7 @@ function errorMessage(error) {
 export default function AccountUsers({ session, onAccessDenied }) {
   const [page, setPage] = useState(1)
   const [attempt, setAttempt] = useState(0)
+  const [revision, setRevision] = useState(0)
   const [result, setResult] = useState(null)
   const [dialog, setDialog] = useState(null)
   const [role, setRole] = useState('')
@@ -125,6 +136,7 @@ export default function AccountUsers({ session, onAccessDenied }) {
       })
       setDialog(null)
       setNotice(deleting ? 'Аккаунт удалён.' : 'Изменения сохранены.')
+      if (deleting) setRevision(value => value + 1)
       loadPage(deleting && data.items.length === 1 ? Math.max(1, page - 1) : page)
     } catch (error) {
       if (error.status === 401 || error.status === 403) onAccessDenied()
@@ -202,19 +214,8 @@ export default function AccountUsers({ session, onAccessDenied }) {
           </TableBody>
         </Table>
       </div>
-      {(page > 1 || data?.hasMore) && (
-        <nav aria-label="Страницы списка аккаунтов" className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm">Страница {page}</span>
-          <div className="flex gap-2">
-            <Button size="sm" variant="flat" isDisabled={page === 1 || loading || saving} onPress={() => loadPage(page - 1)}>
-              Назад
-            </Button>
-            <Button size="sm" variant="flat" isDisabled={!data?.hasMore || loading || saving} onPress={() => loadPage(page + 1)}>
-              Далее
-            </Button>
-          </div>
-        </nav>
-      )}
+      <PageNumbers key={revision} label="Страницы списка аккаунтов" page={page} total={data?.totalPages}
+        hasNext={data?.hasMore} loadTotal={countPages} disabled={loading || saving} onChange={loadPage} />
       <span className="sr-only" role="status">{notice}</span>
       {dialog && (
         <Modal isOpen placement="center" hideCloseButton isDismissable={!saving} isKeyboardDismissDisabled={saving}

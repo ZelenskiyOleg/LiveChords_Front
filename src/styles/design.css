@@ -116,31 +116,6 @@ button{color:inherit;cursor:pointer}
 .favorites-catalog .page-title-row{align-items:baseline}
 .favorites-catalog .catalog-list .song-row{padding-inline-end:48px}
 .song-card>:is(b,small){max-width:100%}
-.pagination{color:#777a72;justify-content:center;align-items:center;gap:16px;padding:30px 0;font-size:12px;display:flex}
-.pagination > :is(a, button) {
-  display: grid;
-  place-items: center;
-  flex: 0 0 34px;
-  min-width: 0;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
-  color: inherit;
-  font: inherit;
-  text-decoration: none;
-}
-.pagination > span { min-width: 88px; text-align: center; font-variant-numeric: tabular-nums; }
-.dark .pagination, .dark .pagination :is(a, button) { color: #fff; }
-/* Keep the disabled button dim without fading its arrow. */
-.dark .pagination button:disabled {
-  opacity: 1;
-  background-color: color-mix(in srgb, var(--surface) 50%, transparent);
-  background-clip: padding-box;
-  border-color: color-mix(in srgb, var(--line) 50%, transparent);
-}
 .artist-catalog{grid-template-columns:repeat(4,1fr);gap:22px;padding-top:20px;display:grid}
 .artist-catalog .artist-card{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:14px;font-size:13px}
 .artist-catalog .artist-card img{width:50px;height:50px}
@@ -1006,7 +981,9 @@ button,select,label{font-weight:600}
   .song-relation-audio{flex-basis:100%;order:4}
   .song-relation-services .song-service-icon{width:32px;height:32px}
 }
-.song-media-video{display:flex;flex-direction:column;gap:16px;width:100%;max-width:960px;margin:24px auto}
+.song-media-video{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;width:100%;max-width:960px;margin:24px auto}
+.song-media-video :is(.song-video-preview,.song-video-controls){grid-area:1/1}
+.song-media-video>.self-start{justify-self:start}
 .song-media-video .song-video-preview{max-width:none;height:auto;aspect-ratio:16/9}
 .song-relation-menu-trigger{display:flex;align-items:center;justify-content:center;width:36px;height:36px;list-style:none;border-radius:50%;cursor:pointer;color:var(--muted-ink)}
 .song-relation-menu-trigger:hover,.song-relation-menu-trigger[aria-expanded=true]{background:var(--line)}
@@ -1385,5 +1362,4 @@ html:has(.library-home) {
 .mt-transport [data-slot=thumb]::after{background:white}
 .mt-transport [data-slot=track]{height:5px;border:0;background:color-mix(in srgb,var(--muted-ink) 28%,var(--surface))}
 .catalog-pagination { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 30px 0; color: #777a72; font-size: 12px; }
-.catalog-pagination nav { max-width: 100%; overflow-x: auto; }
 .dark .catalog-pagination { color: #fff; }

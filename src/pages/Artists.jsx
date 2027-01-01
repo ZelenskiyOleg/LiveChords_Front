@@ -1,3 +1,4 @@
+import { usePageHead } from '../seo/usePageHead.js'
 import { Button, Link } from '@heroui/react'
 import { useState } from "react"
 import usePublic from "../api/usePublic.js"
@@ -14,6 +15,7 @@ export default function Artists() {
   const [open, setOpen] = useState(false)
   const [created, setCreated] = useState(null)
   const state = usePublic(catalogPath("artists", { offset }))
+  usePageHead(null, null, state.data)
   const { session, loading: authLoading, error: authError } = useAuth()
   const artists = state.data?.items ?? []
   const canManage = Boolean(session?.canPrepare)

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPlaybackTracker, watchSongView } from './songEvents.js'
+import { goal } from './metrika.js'
 
 export function useSongView(songId, ready, reportEvent) {
   const [visitId] = useState(() => crypto.randomUUID())
@@ -28,7 +29,10 @@ export function useSongPlaybackEvents({ songId, durationSeconds, audioRef, repor
 
     let visitId
     const tracker = createPlaybackTracker(latest.current.durationSeconds, event => {
-      if (event.type === 'playback_started') visitId = latest.current.getVisitId?.()
+      if (event.type === 'playback_started') {
+        visitId = latest.current.getVisitId?.()
+        goal('lc_audio_start')
+      }
       latest.current.reportEvent?.(songId, {
         ...event,
         source: visitId ? 'song_page' : 'other',

@@ -1,8 +1,10 @@
 import { getSession } from './auth.js'
 import { request } from './drafts.js'
 
-export function getFavorites(offset = 0) {
-  return request(`/api/me/favorites?limit=30&offset=${offset}`, {
+export const favoritesPageSize = 30
+
+export function getFavorites(offset = 0, limit = favoritesPageSize) {
+  return request(`/api/me/favorites?limit=${limit}&offset=${offset}`, {
     fallback: 'Не удалось загрузить избранное',
   })
 }

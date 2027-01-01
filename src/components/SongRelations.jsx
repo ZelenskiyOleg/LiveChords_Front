@@ -1,10 +1,13 @@
 import { Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Select, SelectItem, Button, Image, Input, Link, Listbox, ListboxItem, Modal, ModalBody, ModalContent, ModalHeader } from '@heroui/react'
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import usePublic from '../api/usePublic.js'
 import { useSongPlaybackEvents } from '../api/useSongEvents.js'
-import { catalogPath } from '../api/public.js'
-import { changeRelation, loadOriginalSongPage, nextRelationOffset, relationTarget, relationsPath } from '../api/songRelations.js'
-import ApiState, { Pagination } from './ApiState.jsx'
+import { catalogPath, getPublic } from '../api/public.js'
+import { lastPage } from '../api/catalogPages.js'
+import { changeRelation, loadOriginalSongPage, nextRelationOffset, relationTarget, relationsPath, RELATION_LIMIT } from '../api/songRelations.js'
+import ApiState from './ApiState.jsx'
+import CatalogPagination from './CatalogPagination.jsx'
+import PageNumbers from './PageNumbers.jsx'
 import ArtistPhoto from './ArtistPhoto.jsx'
 import AudioScrubber from './AudioScrubber.jsx'
 import { MoreHorizontal, Pause, Pencil, Play, Trash2 } from 'lucide-react'
@@ -85,6 +88,11 @@ function RelationList({ songId, direction, currentOriginal, artistPhotoUrl, sess
   const [offset, setOffset] = useState(0)
   const state = usePublic(relationsPath(songId, offset))
   const items = state.data?.[direction]
+  // A full relation page may itself be the last one.
+  const countPages = useCallback(signal => lastPage(1, async number => {
+    const data = await getPublic(relationsPath(songId, (number - 1) * RELATION_LIMIT), signal)
+    return data[direction].length > 0
+  }), [songId, direction])
   const originalItem = currentOriginal && {
     songId,
     title: currentOriginal.title,
@@ -116,7 +124,9 @@ function RelationList({ songId, direction, currentOriginal, artistPhotoUrl, sess
         <RelationSong item={item} session={session} eventContext={eventContext} busy={busy} onDelete={() => onDelete(relationTarget(songId, direction, item))} />
       </div>)}</div>
     </section>)}
-    {(offset > 0 || (items && nextRelationOffset(items, offset) !== null)) && <Pagination offset={offset} nextOffset={items ? nextRelationOffset(items, offset) : null} onChange={setOffset} loading={state.loading || busy} />}
+    <PageNumbers label={direction === 'originals' ? 'Страницы оригиналов' : 'Страницы версий и переводов'}
+      page={offset / RELATION_LIMIT + 1} hasNext={items && nextRelationOffset(items, offset) !== null}
+      loadTotal={countPages} disabled={state.loading || busy} onChange={value => setOffset((value - 1) * RELATION_LIMIT)} />
   </div>
 }
 
@@ -261,7 +271,7 @@ export function OriginalSearch({ selected, onSelect, busy }) {
           </ListboxItem>
         }}
       </Listbox>}
-      <Pagination offset={offset} nextOffset={state.data?.nextOffset} onChange={setOffset} loading={state.loading || busy} />
+      <CatalogPagination resource="songs" q={q} offset={offset} nextOffset={state.data?.nextOffset} onChange={setOffset} loading={state.loading || busy} />
     </>}
     {selected && <p role="status">Выбран оригинал: {selected.title}{selected.artistName ? ` — ${selected.artistName}` : ''}</p>}
   </div>

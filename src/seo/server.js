@@ -1,22 +1,23 @@
+import { songLabel } from './songLabel.js'
 import { catalogPath } from '../api/public.js'
 import { catalogPage, catalogPageHref, pageSize } from './pagination.js'
 
 export const siteOrigin = 'https://livechords.ru'
 const siteTitle = 'LiveChords'
-const siteDescription = 'Песни, тексты и аккорды для музыкантов и команд поклонения.'
+const siteDescription = 'Найдите христианскую песню по названию или исполнителю. Откройте текст с аккордами и подберите удобную тональность для репетиции.'
 const sitemapChunkSize = 1000
 const sitemapApiLimit = 100
 const sitemapChunkLimit = 50_000 - 1
 
 const staticPages = {
-  '/': ['Песни, аккорды и тексты', siteDescription],
-  '/musics': ['Каталог песен с аккордами', 'Песни для прославления и поклонения. Тексты, аккорды и подборы по исполнителям.'],
-  '/artists': ['Исполнители', 'Авторы и команды поклонения, чьи песни и аккорды опубликованы на LiveChords.'],
-  '/about': ['О проекте', 'О каталоге текстов и аккордов LiveChords для музыкантов и команд поклонения.'],
-  '/rights': ['Правообладателям', 'Информация для правообладателей материалов в каталоге LiveChords.'],
+  '/': ['Христианские песни прославления — тексты и аккорды', siteDescription],
+  '/musics': ['Каталог христианских песен с аккордами', 'Песни для прославления и поклонения. Тексты с аккордами и смена тональности онлайн.'],
+  '/artists': ['Христианские исполнители и группы', 'Авторы, исполнители и команды поклонения. Выберите исполнителя, чтобы увидеть его песни с аккордами.'],
+  '/about': ['О проекте', 'Как LiveChords помогает музыкантам и командам поклонения находить песни и готовиться к репетициям.'],
+  '/rights': ['Правообладателям', 'Как сообщить о нарушении прав на песню в LiveChords, какие сведения приложить и куда направить обращение.'],
   '/privacy': ['Политика конфиденциальности', 'Как LiveChords обрабатывает и защищает персональные данные.'],
   '/terms': ['Пользовательское соглашение', 'Условия использования LiveChords.'],
-  '/feedback': ['Обратная связь', 'Как связаться с командой LiveChords.'],
+  '/feedback': ['Обратная связь', 'Предложите песню для каталога, сообщите об ошибке в тексте или аккордах либо задайте вопрос команде LiveChords.'],
 }
 const privatePages = new Set(['/account', '/editor', '/favorites', '/search'])
 
@@ -37,11 +38,11 @@ export function absoluteUrl(path) {
 }
 
 export function createPublicApi(origin) {
-  return async function read(path) {
+  return async function read(path, signal = AbortSignal.timeout(3500)) {
     const response = await fetch(new URL(path, origin), {
       headers: { Accept: 'application/json' },
       redirect: 'error',
-      signal: AbortSignal.timeout(3500),
+      signal,
     })
     if (response.status === 404) return null
     if (!response.ok) throw new Error(`Public API HTTP ${response.status} for ${path.split('?')[0]}`)
@@ -49,26 +50,68 @@ export function createPublicApi(origin) {
   }
 }
 
-function entityMetadata(kind, entity) {
+function entityMetadata(kind, entity, label) {
   if (kind === 'artist') return {
     name: entity.name,
-    title: `${entity.name} — песни и аккорды`,
-    description: `Песни исполнителя «${entity.name}» на LiveChords. Тексты и аккорды для музыкантов.`,
+    title: `${entity.name} — песни, тексты и аккорды`,
+    description: `Песни исполнителя «${entity.name}». Тексты с аккордами и подбор тональности для репетиции.`,
     image: entity.mainPhotoUrls?.[0],
     parent: '/artists',
   }
 
-  const name = entity.artistName ? `${entity.title} — ${entity.artistName}` : entity.title
-  const key = entity.musicalKey ? ` Тональность: ${entity.musicalKey}.` : ''
-  return {
-    name: entity.title,
-    title: kind === 'song' ? `${name} — текст и аккорды` : `${name} — песни альбома`,
-    description: kind === 'song'
-      ? `«${entity.title}»${entity.artistName ? ` — ${entity.artistName}` : ''}. Текст песни и аккорды.${key}`
-      : `Песни альбома «${entity.title}»${entity.artistName ? ` — ${entity.artistName}` : ''}. Тексты и аккорды на LiveChords.`,
-    image: entity.coverUrl,
-    parent: '/musics',
+  const artist = entity.artistName ? ` — ${entity.artistName}` : ''
+  const base = { name: entity.title, image: entity.coverUrl, parent: '/musics' }
+  if (kind === 'album') {
+    const year = entity.releaseYear ? ` (${entity.releaseYear})` : ''
+    return {
+      ...base,
+      title: `${entity.title}${year}${artist} — песни альбома`,
+      description: `Альбом «${entity.title}»${year}${artist}. Список песен, тексты и аккорды на LiveChords.`,
+    }
   }
+
+  const key = entity.musicalKey?.trim()
+  const tempo = Number(entity.bpm) > 0 ? `${entity.bpm} BPM` : ''
+  const facts = [
+    key && `тональность ${key}`,
+    tempo && `темп ${tempo}`,
+    entity.timeSignature?.trim() && `размер ${entity.timeSignature.trim()}`,
+  ].filter(Boolean)
+  const suffix = label ? ` (${label})` : ''
+  const combined = [key, tempo, entity.metadata?.releaseYear].filter(Boolean).join(', ')
+  const extra = label === combined && entity.metadata?.releaseYear ? ` (${entity.metadata.releaseYear})`
+    : [key, tempo, combined].includes(label) ? '' : suffix
+  const sections = entity.document?.sections
+  const hasChords = !Array.isArray(sections) || sections.some(section => section.lines?.some(line => line.chords?.length))
+  const subject = hasChords ? 'Текст и аккорды' : 'Текст песни'
+  const details = facts.length ? ` — ${facts.join(', ')}` : ''
+  const transpose = key && hasChords ? ' Меняйте тональность онлайн.' : ''
+  return {
+    ...base,
+    title: `${entity.title}${suffix}${artist} — ${subject.toLowerCase()}`,
+    description: `«${entity.title}»${extra}${artist}. ${subject}${details}.${transpose}`,
+  }
+}
+
+export function pageMetadata(pathname, page, kind, entity, label = '', items = []) {
+  const entry = staticPages[pathname]
+  const metadata = kind ? entityMetadata(kind, entity, label)
+    : { name: entry[0], title: entry[0], description: entry[1] }
+  const suffix = page > 1 ? ` (${page})` : ''
+  metadata.title += suffix
+  const names = items.slice(0, 3).map(item => item.title || item.name).filter(Boolean)
+  while (names.length) {
+    const preview = names.map(name => `«${name}»`).join(', ')
+    if (metadata.description.length + preview.length + suffix.length < 150) {
+      metadata.description += ` В подборке — ${preview}.`
+      break
+    }
+    names.pop()
+  }
+  metadata.description += suffix
+  const canonical = kind === 'song' && songPublicId.test(entity.publicId)
+    ? absoluteUrl(`/song/${entity.publicId}`) : absoluteUrl(catalogPageHref(pathname, page))
+  return { canonical, pathname, kind, ...metadata }
 }
 
 const songPublicId = /^[1-9]\d{7}$/
@@ -102,15 +145,18 @@ export async function resolvePage(url, read) {
     return value
   }
 
-  let canonicalSongPath
-  let metadata = staticMetadata ? { name: staticMetadata[0], title: staticMetadata[0], description: staticMetadata[1] } : null
+  let entity
+  let label = ''
+  let items
   if (kind) {
-    const entity = await load(`/api/${entityResources[kind]}/${id}`)
+    entity = await load(`/api/${entityResources[kind]}/${id}`)
     if (!entity) return notFound
-    if (kind === 'song' && songPublicId.test(entity.publicId)) canonicalSongPath = `/song/${entity.publicId}`
-    metadata = entityMetadata(kind, entity)
     if ((kind === 'song' || kind === 'album') && uuid.test(entity.artistId)) {
-      await load(`/api/artists/${entity.artistId}`).catch(() => {})
+      const [, qualifier] = await Promise.all([
+        load(`/api/artists/${entity.artistId}`).catch(() => null),
+        kind === 'song' ? songLabel(entity, read) : '',
+      ])
+      label = qualifier
     }
   }
 
@@ -119,14 +165,13 @@ export async function resolvePage(url, read) {
     const resource = kind === 'artist' ? `artists/${id}/songs` : pathname === '/musics' ? 'songs' : 'artists'
     const list = await load(catalogPath(resource, { offset }))
     if (list === null) throw new Error(`Missing public list: ${resource}`)
+    items = list.items
     if (page > 1 && list.items.length === 0) return notFound
   }
 
   if (pathname === '/') await load('/api/home')
 
-  if (page > 1) metadata.title += ` — страница ${page}`
-  const canonical = absoluteUrl(canonicalSongPath ?? canonicalPath)
-  return { status: 200, data, canonical, pathname, kind, ...metadata }
+  return { status: 200, data, ...pageMetadata(pathname, page, kind, entity, label, items) }
 }
 
 export function renderHead(page) {
@@ -168,7 +213,7 @@ export function renderHead(page) {
     tags.push(`<script type="application/ld+json">${embedJson(structured)}</script>`)
     const musicType = { song: 'MusicComposition', album: 'MusicAlbum' }[page.kind]
     if (musicType) {
-      const music = { '@context': 'https://schema.org', '@type': musicType, name: page.name, url: page.canonical }
+      const music = { '@context': 'https://schema.org', '@type': musicType, name: page.name, url: page.canonical, description: page.description }
       tags.push(`<script type="application/ld+json">${embedJson(music)}</script>`)
     }
   }
@@ -177,9 +222,23 @@ export function renderHead(page) {
 
 export const robots = `User-agent: *\nAllow: /\nSitemap: ${absoluteUrl('/sitemap.xml')}\n`
 
-function sitemapXml(type, entries) {
+// A publication date, release year or sitemap generation time isn't a modification date.
+function modificationDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2}))?$/.test(value)) return ''
+  const date = new Date(value)
+  const day = new Date(value.slice(0, 10))
+  if (!Number.isFinite(date.getTime()) || date.getTime() > Date.now() ||
+      day.toISOString().slice(0, 10) !== value.slice(0, 10)) return ''
+  return value.length === 10 ? value : date.toISOString()
+}
+
+function sitemapXml(type, entries, dates = new Map()) {
   const item = type === 'sitemapindex' ? 'sitemap' : 'url'
-  const lines = entries.map(url => `  <${item}><loc>${escapeMarkup(url)}</loc></${item}>`)
+  const lines = entries.map(url => {
+    const date = dates.get(url)
+    const lastmod = date ? `<lastmod>${date}</lastmod>` : ''
+    return `  <${item}><loc>${escapeMarkup(url)}</loc>${lastmod}</${item}>`
+  })
   return `<?xml version="1.0" encoding="UTF-8"?>\n<${type} xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${lines.join('\n')}\n</${type}>\n`
 }
 
@@ -229,18 +288,19 @@ export async function generateSitemap(pathname, read) {
   const resource = entityResources[kind]
   const start = (Number(index) - 1) * sitemapChunkSize
   const end = start + sitemapChunkSize
-  const urls = new Set()
+  const urls = new Map()
 
   for (let offset = start; offset < end; offset += sitemapApiLimit) {
     const { items, nextOffset } = await sitemapList(read, resource, offset, sitemapApiLimit)
-    for (const { id, publicId } of items) {
+    for (const { id, publicId, updatedAt } of items) {
       if (!uuid.test(id)) throw new Error(`Invalid ID for sitemap: ${resource}`)
       const slug = kind === 'song' && songPublicId.test(publicId) ? publicId : id.toLowerCase()
-      urls.add(absoluteUrl(`/${kind}/${slug}`))
+      const url = absoluteUrl(`/${kind}/${slug}`)
+      urls.set(url, modificationDate(updatedAt) || urls.get(url))
     }
     if (nextOffset == null) break
     if (nextOffset !== offset + sitemapApiLimit) throw new Error(`Invalid pagination for sitemap: ${resource}`)
   }
 
-  return urls.size ? sitemapXml('urlset', [...urls]) : null
+  return urls.size ? sitemapXml('urlset', [...urls.keys()], urls) : null
 }
