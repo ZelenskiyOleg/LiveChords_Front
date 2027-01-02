@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Button, Drawer, DrawerBody, DrawerContent, DrawerHeader, Tooltip, useDisclosure } from '@heroui/react'
 import { MessageCircle } from 'lucide-react'
 import FeedbackForm from './FeedbackForm.jsx'
@@ -8,6 +9,7 @@ const hint = 'Если вы увидели проблему в аккордах 
 export default function SongFeedback({ song, session, loading }) {
   const { isOpen, onOpen, onClose, onOpenChange } = useDisclosure()
 
+  const [container, setContainer] = useState(null)
   const [notice, setNotice] = useState('intro')
   const thanking = notice === 'thanks'
 
@@ -22,25 +24,30 @@ export default function SongFeedback({ song, session, loading }) {
     setNotice('thanks')
   }
 
+  const feedbackButton = (
+    <div ref={setContainer} className="fixed left-0 right-0 flex justify-end pr-5 pointer-events-none bottom-[calc(20px+env(safe-area-inset-bottom))] z-30 print:hidden [body:has(.site-song-player)_&]:bottom-[calc(84px+env(safe-area-inset-bottom))] [body:has(.site-song-player-expand[aria-expanded=true])_&]:bottom-[calc(190px+env(safe-area-inset-bottom))]">
+      <Tooltip
+        portalContainer={container ?? undefined}
+        isOpen={Boolean(container && notice) && !isOpen}
+        onOpenChange={open => {
+          if (!thanking) setNotice(open ? 'hover' : null)
+        }}
+        content={thanking ? <span role="status">Спасибо за обратную связь!</span> : hint}
+        placement={thanking ? 'left' : 'top-end'}
+        className="max-w-72 p-3"
+        isDisabled={isOpen}
+      >
+        <Button isIconOnly radius="full" color="primary" className="size-12 shadow-lg pointer-events-auto"
+          aria-label="Сообщить об ошибке в песне" aria-haspopup="dialog" aria-expanded={isOpen} onPress={() => { setNotice(null); onOpen() }}>
+          <MessageCircle size={24} aria-hidden="true" />
+        </Button>
+      </Tooltip>
+    </div>
+  )
+
   return (
     <>
-      <div className="fixed right-5 bottom-[calc(20px+env(safe-area-inset-bottom))] z-30 print:hidden [body:has(.site-song-player)_&]:bottom-[calc(84px+env(safe-area-inset-bottom))] [body:has(.site-song-player-expand[aria-expanded=true])_&]:bottom-[calc(190px+env(safe-area-inset-bottom))]">
-        <Tooltip
-          isOpen={Boolean(notice) && !isOpen}
-          onOpenChange={open => {
-            if (!thanking) setNotice(open ? 'hover' : null)
-          }}
-          content={thanking ? <span role="status">Спасибо за обратную связь!</span> : hint}
-          placement={thanking ? 'left' : 'top-end'}
-          className="max-w-72 p-3"
-          isDisabled={isOpen}
-        >
-          <Button isIconOnly radius="full" color="primary" className="size-12 shadow-lg"
-            aria-label="Сообщить об ошибке в песне" aria-haspopup="dialog" aria-expanded={isOpen} onPress={() => { setNotice(null); onOpen() }}>
-            <MessageCircle size={24} aria-hidden="true" />
-          </Button>
-        </Tooltip>
-      </div>
+      {typeof document === 'undefined' ? feedbackButton : createPortal(feedbackButton, document.body)}
       <Drawer placement="right" isOpen={isOpen} onOpenChange={onOpenChange} scrollBehavior="inside">
         <DrawerContent>
           <DrawerHeader className="flex-col gap-1 pr-12">
