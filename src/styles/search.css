@@ -3,7 +3,7 @@ main.page-container.catalog-page.search-page {
   padding: 26px 32px 38px;
   --search-blue: #225ddd;
 }
-.dark .search-page.catalog-page { --search-blue: #83afff; }
+.dark .search-page.catalog-page, .dark .search-loading { --search-blue: #83afff; }
 .search-page .page-title-row { margin-bottom: 14px; }
 .search-page .search-tabs { display: flex; width: 100%; }
 .search-tabs .search-tab-list {
@@ -33,6 +33,36 @@ main.page-container.catalog-page.search-page {
 .search-tab[aria-selected=true] .search-label { color: var(--search-blue); }
 .search-tab[aria-selected=true] .search-count { background: var(--sage-light); }
 .search-page .search-panel { padding: 12px 0 0; }
+.search-page .search-loading {
+  display: flex;
+  min-height: 160px;
+}
+.search-loading .search-wave {
+  translate: none;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 40px;
+  height: 40px;
+}
+.search-loading .search-bar {
+  margin: 0;
+  width: 6px;
+  height: 32px;
+  border-radius: 6px;
+  background: var(--search-blue);
+  animation: search-pulse 900ms ease-in-out infinite;
+}
+.search-loading .search-bar:first-child { animation-delay: -300ms; }
+.search-loading .search-bar:nth-child(2) { animation-delay: -150ms; }
+@keyframes search-pulse {
+  0%, 100% { transform: scaleY(.3); }
+  50% { transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .search-loading .search-bar { animation: none; height: 16px; }
+  .search-loading .search-bar:nth-child(2) { height: 28px; }
+}
 .search-artists {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

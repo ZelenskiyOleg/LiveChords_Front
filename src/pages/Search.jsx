@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Tab, Tabs } from '@heroui/react'
+import { Spinner, Tab, Tabs } from '@heroui/react'
 import { Music2, Users } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import usePublic from '../api/usePublic.js'
@@ -50,7 +50,7 @@ function Results({ q }) {
     selectedKey={active} onSelectionChange={setSelected} disableAnimation
     classNames={{ base: 'search-tabs', tabList: 'search-tab-list', tab: 'search-tab', cursor: 'search-cursor', panel: 'search-panel' }}>
     <Tab key="artists" title={<Title icon={Users} label="Исполнители" total={artists.total} />}>
-      <List list={artists} artists />
+      <List list={artists} artists waitingForSongs={selected === null && artists.total === 0 && songs.state.loading} />
     </Tab>
     <Tab key="songs" title={<Title icon={Music2} label="Песни" total={songs.total} />}>
       <List list={songs} />
@@ -64,12 +64,15 @@ function Title({ icon: Icon, label, total }) {
   </span>
 }
 
-function List({ list, artists = false }) {
+function List({ list, artists = false, waitingForSongs = false }) {
   const { state, page, total, goTo } = list
   const items = state.data?.items ?? []
   const pages = Math.ceil(total / pageSize)
   return <>
-    <ApiState state={state} empty={!items.length} emptyText={artists ? 'Исполнители не найдены.' : 'Песни не найдены.'} />
+    {state.loading || waitingForSongs
+      ? <Spinner variant="wave" role="status" aria-label="Идёт поиск"
+          classNames={{ base: 'search-loading', wrapper: 'search-wave', dots: 'search-bar' }} />
+      : <ApiState state={state} empty={!items.length} emptyText={artists ? 'Исполнители не найдены.' : 'Песни не найдены.'} />}
     {artists
       ? <div className="search-artists">{items.map(artist => <ArtistCard compact key={artist.id} artist={artist} />)}</div>
       : <div className="catalog-list">{items.map(song => <SongRow key={song.id} song={song} songs={items} />)}</div>}
